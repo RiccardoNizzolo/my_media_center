@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Family Cinema
+Comment=Family Cinema TV session
+Exec=/opt/family-cinema/session.sh
+TryExec=/opt/family-cinema/session.sh
+Type=Application
+DesktopNames=FamilyCinema

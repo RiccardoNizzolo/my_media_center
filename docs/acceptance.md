@@ -1,0 +1,77 @@
+# Ubuntu and TV acceptance record
+
+Status: **not executed on target hardware**. Unit tests cannot establish the
+following results. Record date, Ubuntu/kernel, Chrome/Flex/Remapad versions, CPU/GPU,
+TV resolution, remote/controller model, provider/account region, title ID and evidence.
+Keep PINs, passwords, cookies and account tokens out of logs/screenshots.
+
+## Installation and recovery
+
+- On fresh Ubuntu 24.04 Desktop amd64 with GDM3, run `--check`, then install.
+  Confirm the existing administrator password and desktop still work.
+- Reboot: dedicated media session opens; controller starts locked; no title
+  launches in default mode; no password is needed for the media session.
+- Confirm `family-media` has no sudo/docker/lxd/disk/libvirt/input privileges;
+  root owns application/controller/policy/catalog files; private data is inaccessible.
+- Inspect `chrome://policy` in PIN-controlled G10S remote help. Check that policies
+  load without errors and both Family Cinema Remote and Remapad are installed.
+  Check the adapter ID against `/etc/family-cinema/navigation.json`; its help page
+  must load and a provider page must show the cyan selection after pressing an arrow.
+  Reinstall a changed adapter source and confirm its version updates with the same
+  extension ID. Confirm the administrator Chrome
+  effect and independent Firefox use.
+- Verify Switch user reaches GDM; if unsupported, test Ctrl+Alt+F3 recovery.
+- Reinstall: keep PIN, catalog and provider profile. Exercise `--no-autologin`,
+  manual media login, and restoring autologin.
+- In a disposable VM, interrupt an install after account/package/configuration
+  stages. Retry and rollback. Ensure original login configuration is recoverable.
+- Edit a managed integration file as administrator; ensure installer/rollback
+  refuse to silently overwrite it. Reconcile the edit and retry.
+- Roll back from the administrator account: no media autologin, no active media
+  session, no Family Cinema Chrome policy; original configuration restored exactly.
+  Data/packages remain. Reinstall after rollback.
+
+## Provider and remote navigation — repeat for each provider
+
+- Sign in through Parent mode. Handle consent, 2FA and profile selection. Reopen
+  provider and confirm persistent login; also test expired sessions and unavailable titles.
+- With the intended controller, browse rows/cards, search with an on-screen keyboard,
+  select episodes, play/pause, seek, choose subtitles/audio and return to the launcher.
+- Explicitly record whether the input is a gamepad, keyboard-like remote or CEC.
+  Do not count launcher-only navigation as success inside Netflix/Prime.
+- Intended device: **G10S 2.4GHz USB air mouse**. Test with gyro off for arrows/OK,
+  then gyro on for pointer fallback. Record actual Back/Home key codes; Back may
+  emit Escape, BrowserBack or Backspace. Confirm all rows and carousel arrows can
+  be reached; test searching with only arrows/OK, including Delete and Search.
+  Password/CAPTCHA entry, subtitles/audio, volume and the microphone may need
+  pointer/keyboard or additional device-specific mapping. Voice is not configured.
+- Confirm PIN entry and cancellation using arrows/D-pad and select/back. Test
+  controller reconnect and verify there is no duplicate navigation.
+- Check readable TV sizing, HDMI audio, fullscreen behavior, actual playback
+  resolution and dropped frames. Prime may be limited to SD on Linux.
+- Close the last browser tab, use F10/Home, and switch users during playback.
+  The browser stops and parent access does not persist.
+- Leave parent playback running for 30 minutes. Confirm it stops on time despite
+  activity. Re-entering parent mode must require the PIN again.
+- Stop/kill the client and controller separately during parent playback. Check
+  heartbeat expiry/ExecStopPost, browser termination and deny-all policy restoration.
+  Repeat with a missing/corrupt catalog and unwritable policy in a disposable VM.
+
+## Approved-title enforcement — supervised experiments only
+
+Enable only the provider being tested with `experimental-playback`. Add one real
+title, then test direct launch and every alternate path in specification AT-08–AT-10:
+search, profile changes, next episode, recommendations, autoplay, playlists, redirects,
+new tabs, URL variations and in-page player transitions. Confirm the actual video ID
+that plays rather than relying on the displayed address or hidden tiles.
+
+If any unapproved content is accessible, disable experimental playback for that
+provider. A passing launch demonstration never establishes FR-05. Repeat after any
+provider, browser, extension or launcher update. OS escape/confinement tests from
+AT-17 remain required before unsupervised restricted use.
+
+Result template:
+
+| Date / versions | Test | Provider / title / input | Pass / fail / blocked | Evidence / follow-up |
+| --- | --- | --- | --- | --- |
+| | | | | |

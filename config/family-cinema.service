@@ -1,0 +1,26 @@
+[Unit]
+Description=Family Cinema parental controller
+After=local-fs.target
+Before=display-manager.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I /opt/family-cinema/core.py serve
+ExecStopPost=/usr/bin/python3 -I /opt/family-cinema/core.py emergency-lock
+Restart=on-failure
+RestartSec=2
+RuntimeDirectory=family-cinema
+RuntimeDirectoryMode=0755
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/etc/family-cinema /etc/opt/chrome/policies/managed
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=true
+LockPersonality=true
+TimeoutStopSec=5
+
+[Install]
+WantedBy=multi-user.target

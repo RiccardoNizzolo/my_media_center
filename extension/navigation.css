@@ -1,0 +1,5 @@
+[data-family-cinema-focus] {
+  outline: 5px solid #65e9ff !important;
+  outline-offset: -5px !important;
+  box-shadow: 0 0 0 4px #071525 !important;
+}

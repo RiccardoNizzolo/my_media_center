@@ -1,0 +1,337 @@
+import configparser
+import json
+from pathlib import Path
+import socket
+import sqlite3
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+from common import (HEARTBEAT_SECONDS, PARENT_SECONDS, PIN_ITERATIONS, REMAPAD_ID,
+                    Store, atomic_write, canonical_url, chrome_policy, export_catalog,
+                    render_flex, title_name, url_filter)
+from core import Controller, read_request
+from install import InstallationState, gdm_configuration, validate_package
+
+
+class StoreFixture:
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.directory = Path(self.temporary.name)
+        self.store = Store(self.directory / 'catalog.sqlite3')
+        self.store.initialize()
+
+
+class CatalogTests(StoreFixture, unittest.TestCase):
+    def test_canonical_urls(self):
+        cases = [
+            ('netflix', 'https://www.netflix.com/watch/12345678?tracking=foo#bar',
+             'https://www.netflix.com/watch/12345678'),
+            ('youtube', 'https://youtu.be/AbC_123-xyz?t=10',
+             'https://www.youtube.com/watch?v=AbC_123-xyz'),
+            ('prime', 'https://www.amazon.it/dp/B012345678?tag=foo',
+             'https://www.amazon.it/gp/video/detail/B012345678'),
+            ('prime', 'https://www.primevideo.com/detail/ABC1234567/',
+             'https://www.primevideo.com/detail/ABC1234567'),
+        ]
+        for provider, value, expected in cases:
+            with self.subTest(value=value):
+                self.assertEqual(canonical_url(provider, value), expected)
+
+    def test_reject_unsafe_and_ambiguous_urls(self):
+        values = [
+            ('netflix', 'http://www.netflix.com/watch/12345678'),
+            ('netflix', 'https://www.netflix.com.evil.example/watch/12345678'),
+            ('netflix', 'https://user:pass@www.netflix.com/watch/12345678'),
+            ('netflix', 'https://www.netflix.com:443/watch/12345678'),
+            ('netflix', 'https://www.netflix.com/title/12345678'),
+            ('netflix', 'https://www.netflix.com/watch/12345678\n'),
+            ('netflix', 'https://www.netflix.com/watch/%31%32%33%34%35'),
+            ('netflix', 'https://www.netflix.com\\@evil.example/watch/12345678'),
+            ('youtube', 'https://www.youtube.com/watch?v=AbC_123-xyz&v=aaaaaaaaaaa'),
+            ('youtube', 'https://www.youtube.com/playlist?list=aaaaaaaaaaa'),
+            ('prime', 'https://www.primevideo.com/detail/ID;touch/tmp/x'),
+        ]
+        for provider, value in values:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                canonical_url(provider, value)
+
+    def test_add_duplicate_remove_and_reinitialize_preserves_data(self):
+        title_id = self.store.add('youtube', 'Cartoon', 'https://youtu.be/AbC_123-xyz')
+        with self.assertRaises(ValueError):
+            self.store.add('youtube', 'Other name', 'https://www.youtube.com/watch?v=AbC_123-xyz')
+        self.store.initialize()
+        self.assertEqual(self.store.titles()[0]['id'], title_id)
+        self.store.remove(title_id)
+        self.assertEqual(self.store.titles(), [])
+        with self.assertRaises(ValueError):
+            self.store.remove(title_id)
+
+    def test_invalid_names_cannot_inject_ini(self):
+        for name in ('', 'x' * 81, 'name;command', 'name\n[Injected]', 'a\x00b'):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                title_name(name)
+
+    def test_menu_commands_contain_only_numeric_ids(self):
+        self.store.add('netflix', 'Movie $(touch /tmp/never) `echo no`',
+                       'https://www.netflix.com/watch/12345678')
+        export_catalog(self.store, self.directory)
+        menu = (self.directory / 'flex.ini').read_text()
+        entry = next(line for line in menu.splitlines() if 'Movie $' in line)
+        self.assertEqual(entry.split(';')[2], '/usr/bin/python3 -I /opt/family-cinema/client.py play 1')
+        config = configparser.ConfigParser(strict=False, interpolation=None)
+        config.read_string(menu)
+        self.assertEqual(config['Background']['Mode'], 'Color')
+        self.assertEqual(config['Gamepad']['Enabled'], 'true')
+        self.assertNotIn('pin', (self.directory / 'catalog.json').read_text())
+
+    def test_url_filter_preserves_youtube_id_in_policy_syntax(self):
+        self.assertEqual(url_filter('https://www.youtube.com/watch?v=AbC_123-xyz'),
+                         'https://.www.youtube.com/watch?v=AbC_123-xyz')
+
+    def test_missing_or_corrupt_database_fails(self):
+        with self.assertRaises(sqlite3.OperationalError):
+            Store(self.directory / 'missing').titles()
+        self.store.path.write_bytes(b'not a sqlite database')
+        with self.assertRaises(sqlite3.DatabaseError):
+            self.store.titles()
+
+    def test_private_database_permissions(self):
+        self.assertEqual(self.store.path.stat().st_mode & 0o777, 0o600)
+
+
+class PinTests(StoreFixture, unittest.TestCase):
+    # Keep PIN tests with the actual production work factor.
+    def test_leading_zeros_and_hash_storage(self):
+        self.store.set_pin('001234')
+        record = self.store.get('pin')
+        self.assertNotIn('001234', json.dumps(record))
+        self.assertEqual(record['iterations'], PIN_ITERATIONS)
+        self.assertTrue(self.store.verify_pin('001234', now=100)[0])
+        self.assertFalse(self.store.verify_pin('1234', now=101)[0])
+
+    def test_lockout_survives_reopen_and_blocks_correct_pin(self):
+        self.store.set_pin('001234')
+        for _ in range(5):
+            self.assertFalse(self.store.verify_pin('000000', now=100)[0])
+        reopened = Store(self.store.path)
+        self.assertFalse(reopened.verify_pin('001234', now=399)[0])
+        self.assertTrue(reopened.verify_pin('001234', now=400)[0])
+        self.assertEqual(reopened.get('pin')['failures'], 0)
+
+    def test_non_ascii_or_wrong_length_pin_rejected(self):
+        for value in ('12345', '123456789', '１２３４５６', '12345a'):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.store.set_pin(value)
+
+
+class FakeStore:
+    def verify_pin(self, pin):
+        return pin == '001234', 'denied'
+
+    def titles(self):
+        return [{'id': 1, 'provider': 'youtube', 'url': 'https://www.youtube.com/watch?v=AbC_123-xyz'}]
+
+    def get(self, key, default=None):
+        return self.experimental
+
+    experimental = False
+
+
+class ControllerTests(unittest.TestCase):
+    def setUp(self):
+        self.now = 100.0
+        self.effects = []
+        self.store = FakeStore()
+        self.controller = Controller(self.store, policy=lambda allow=(): self.effects.append(('policy', list(allow))),
+                                     stop_browser=lambda: self.effects.append(('kill',)), clock=lambda: self.now)
+
+    def unlock(self, provider='netflix'):
+        return self.controller.dispatch({'op': 'unlock', 'pin': '001234', 'provider': provider})
+
+    def test_startup_is_locked_and_stops_existing_browser(self):
+        self.assertEqual(self.effects, [('kill',), ('policy', [])])
+        self.assertFalse(self.controller.dispatch({'op': 'status'})['active'])
+
+    def test_parent_policy_is_scoped_to_selected_provider(self):
+        self.unlock()
+        self.assertEqual(self.effects[-1], ('policy', ['https://netflix.com']))
+        self.assertTrue(self.controller.parent)
+
+    def test_wrong_pin_does_not_change_policy(self):
+        effects = self.effects.copy()
+        self.assertFalse(self.controller.dispatch({'op': 'unlock', 'pin': '123456', 'provider': 'netflix'})['ok'])
+        self.assertEqual(self.effects, effects)
+
+    def test_parent_deadline_is_not_extended_by_heartbeats(self):
+        lease = self.unlock()
+        for tick in range(1, PARENT_SECONDS, 5):
+            self.now = 100 + tick
+            self.assertTrue(self.controller.dispatch({'op': 'heartbeat', 'token': lease['token']})['ok'])
+        self.now = 100 + PARENT_SECONDS
+        self.assertFalse(self.controller.dispatch({'op': 'heartbeat', 'token': lease['token']})['ok'])
+        self.assertEqual(self.effects[-2:], [('kill',), ('policy', [])])
+
+    def test_dead_client_is_relocked(self):
+        self.unlock()
+        self.now += HEARTBEAT_SECONDS
+        self.controller.expire()
+        self.assertFalse(self.controller.parent)
+        self.assertIsNone(self.controller.token)
+
+    def test_stale_cleanup_cannot_close_a_new_session(self):
+        old = self.unlock()
+        new = self.unlock('prime')
+        self.controller.dispatch({'op': 'lock', 'token': old['token']})
+        self.assertEqual(self.controller.token, new['token'])
+
+    def test_wrong_token_does_not_renew_lease(self):
+        self.unlock()
+        deadline = self.controller.heartbeat_deadline
+        self.now += 3
+        self.assertFalse(self.controller.dispatch({'op': 'heartbeat', 'token': 'bad'})['ok'])
+        self.assertEqual(deadline, self.controller.heartbeat_deadline)
+
+    def test_approved_playback_is_disabled_by_default(self):
+        with self.assertRaisesRegex(ValueError, 'disabled'):
+            self.controller.dispatch({'op': 'play', 'id': 1})
+        self.assertIsNone(self.controller.token)
+
+    def test_experimental_playback_uses_validated_database_url(self):
+        self.store.experimental = True
+        result = self.controller.dispatch({'op': 'play', 'id': 1, 'url': 'https://evil.example'})
+        self.assertEqual(result['url'], self.store.titles()[0]['url'])
+        self.assertFalse(result['parent'])
+        self.assertEqual(self.effects[-1][1], ['https://.www.youtube.com/watch?v=AbC_123-xyz'])
+
+    def test_unknown_title_and_operation_rejected(self):
+        for request in ({'op': 'play', 'id': True}, {'op': 'play', 'id': 99}, {'op': 'shell'}, []):
+            with self.subTest(request=request), self.assertRaises(ValueError):
+                self.controller.dispatch(request)
+
+    def test_policy_failure_does_not_grant_session(self):
+        def fail_on_allow(allow=()):
+            if allow:
+                raise OSError('disk error')
+            self.effects.append(('policy', []))
+        self.controller.policy = fail_on_allow
+        with self.assertRaises(OSError):
+            self.unlock()
+        self.assertIsNone(self.controller.token)
+        self.assertEqual(self.effects[-1], ('policy', []))
+
+    def test_relock_still_writes_deny_policy_when_kill_fails(self):
+        self.unlock()
+        def fail():
+            raise OSError('kill failed')
+        self.controller.stop_browser = fail
+        with self.assertRaises(OSError):
+            self.controller.lock()
+        self.assertIsNone(self.controller.token)
+        self.assertEqual(self.effects[-1], ('policy', []))
+
+
+class ProtocolTests(unittest.TestCase):
+    def send(self, value):
+        first, second = socket.socketpair()
+        self.addCleanup(first.close)
+        self.addCleanup(second.close)
+        first.sendall(value)
+        first.shutdown(socket.SHUT_WR)
+        return read_request(second)
+
+    def test_one_request(self):
+        self.assertEqual(self.send(b'{"op":"status"}\n'), {'op': 'status'})
+
+    def test_oversize_incomplete_and_multiple_requests(self):
+        for value in (b'a' * 1025, b'{"op":"status"}', b'{}\n{}\n', b'not JSON\n'):
+            with self.subTest(value=value[:20]), self.assertRaises(ValueError):
+                self.send(value)
+
+
+class InstallerTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.directory = Path(self.temporary.name)
+        self.state = InstallationState(self.directory / 'state.json')
+        self.target = self.directory / 'gdm.conf'
+
+    def test_exact_restore_and_repeat_install_keep_first_backup(self):
+        original = b'# Original comment\n[daemon]\nWaylandEnable=true\n'
+        self.target.write_bytes(original)
+        self.target.chmod(0o640)
+        self.state.write(self.target, b'first version')
+        self.state.write(self.target, b'second version')
+        reopened = InstallationState(self.state.path)
+        reopened.restore(self.target)
+        self.assertEqual(self.target.read_bytes(), original)
+        self.assertEqual(self.target.stat().st_mode & 0o777, 0o640)
+        reopened.write(self.target, b'reinstalled')
+        self.assertEqual(reopened.original(self.target), original)
+
+    def test_rollback_removes_only_new_integration_file(self):
+        self.state.write(self.target, 'new')
+        self.state.restore(self.target)
+        self.assertFalse(self.target.exists())
+
+    def test_modified_configuration_is_not_overwritten(self):
+        self.target.write_bytes(b'original')
+        self.state.write(self.target, 'installed')
+        self.target.write_text('administrator edit')
+        with self.assertRaises(ValueError):
+            self.state.restore(self.target)
+        with self.assertRaises(ValueError):
+            self.state.write(self.target, 'upgrade')
+        self.assertEqual(self.target.read_text(), 'administrator edit')
+
+    def test_interruption_after_capture_before_write_is_recoverable(self):
+        self.target.write_text('original')
+        self.state.capture(self.target)
+        self.state.value['files'][str(self.target)]['installed_hash'] = 'future write hash'
+        self.state.save()
+        reopened = InstallationState(self.state.path)
+        reopened.verify(self.target)
+        reopened.write(self.target, 'retry')
+        reopened.restore(self.target)
+        self.assertEqual(self.target.read_text(), 'original')
+
+    def test_autologin_preserves_wayland_and_disables_timed_login(self):
+        original = b'[daemon]\nWaylandEnable=true\nTimedLoginEnable=true\n[security]\nDisallowTCP=true\n'
+        result = gdm_configuration(original, True)
+        config = configparser.ConfigParser()
+        config.read_string(result.decode())
+        self.assertEqual(config['daemon']['AutomaticLogin'], 'family-media')
+        self.assertEqual(config['daemon']['WaylandEnable'], 'true')
+        self.assertEqual(config['daemon']['TimedLoginEnable'], 'false')
+        self.assertEqual(config['security']['DisallowTCP'], 'true')
+        self.assertEqual(gdm_configuration(original, False), original)
+
+    def test_atomic_write_refuses_symlink(self):
+        victim = self.directory / 'victim'
+        victim.write_text('retain')
+        self.target.symlink_to(victim)
+        with self.assertRaises(ValueError):
+            atomic_write(self.target, 'overwrite')
+        self.assertEqual(victim.read_text(), 'retain')
+
+    def test_package_identity_is_checked(self):
+        class Output:
+            stdout = 'other-package\n'
+        with patch('install.run', return_value=Output()), self.assertRaises(ValueError):
+            validate_package('/tmp/file.deb', 'flex-launcher', '2.2')
+
+    def test_policy_preserves_sandbox_and_limits_extensions(self):
+        policy = chrome_policy()
+        self.assertEqual(policy['URLBlocklist'], ['*'])
+        self.assertEqual(policy['URLAllowlist'], [])
+        self.assertEqual(policy['ExtensionSettings']['*']['installation_mode'], 'blocked')
+        self.assertEqual(policy['ExtensionSettings'][REMAPAD_ID]['installation_mode'], 'force_installed')
+        self.assertEqual(policy['DeveloperToolsAvailability'], 2)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,276 @@
+#!/usr/bin/python3
+"""Unprivileged TV client. Browser lifetime is tied to a controller lease."""
+
+import argparse
+import ctypes
+import fcntl
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import MEDIA_USER, SOCKET
+
+
+def request(value):
+    with socket.socket(socket.AF_UNIX) as connection:
+        connection.settimeout(4)
+        connection.connect(str(SOCKET))
+        connection.sendall(json.dumps(value).encode() + b'\n')
+        data = b''
+        while b'\n' not in data:
+            part = connection.recv(4096 - len(data))
+            if not part or len(data) + len(part) >= 4096:
+                raise RuntimeError('Invalid controller response.')
+            data += part
+    result = json.loads(data.split(b'\n', 1)[0])
+    if not result.get('ok'):
+        raise ValueError(result.get('message', 'Operation denied.'))
+    return result
+
+
+class Gamepad:
+    """Use SDL's standardized controller mapping only while a Tk dialog is open."""
+    def __init__(self, window, navigate, select, back):
+        self.window, self.navigate, self.select, self.back = window, navigate, select, back
+        self.controller = None
+        self.previous = set()
+        self.repeat_at = 0
+        self.closed = False
+        try:
+            self.sdl = ctypes.CDLL('libSDL2-2.0.so.0')
+            self.sdl.SDL_SetHint.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+            self.sdl.SDL_SetHint(b'SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS', b'1')
+            self.sdl.SDL_GameControllerOpen.restype = ctypes.c_void_p
+            self.sdl.SDL_GameControllerOpen.argtypes = [ctypes.c_int]
+            for name in ('SDL_GameControllerClose', 'SDL_GameControllerGetAttached'):
+                getattr(self.sdl, name).argtypes = [ctypes.c_void_p]
+            self.sdl.SDL_GameControllerGetButton.argtypes = [ctypes.c_void_p, ctypes.c_int]
+            self.sdl.SDL_GameControllerGetAxis.argtypes = [ctypes.c_void_p, ctypes.c_int]
+            self.sdl.SDL_GameControllerGetAxis.restype = ctypes.c_int16
+            if self.sdl.SDL_InitSubSystem(0x2000) != 0:
+                return
+            self.window.after(40, self.poll)
+        except OSError:
+            self.sdl = None
+
+    def poll(self):
+        if self.closed:
+            return
+        self.sdl.SDL_PumpEvents()
+        if self.controller and not self.sdl.SDL_GameControllerGetAttached(self.controller):
+            self.sdl.SDL_GameControllerClose(self.controller)
+            self.controller = None
+        if not self.controller:
+            for index in range(self.sdl.SDL_NumJoysticks()):
+                if self.sdl.SDL_IsGameController(index):
+                    self.controller = self.sdl.SDL_GameControllerOpen(index)
+                    break
+        pressed = set()
+        if self.controller:
+            for number, name in ((0, 'select'), (1, 'back'), (11, 'up'), (12, 'down'),
+                                 (13, 'left'), (14, 'right')):
+                if self.sdl.SDL_GameControllerGetButton(self.controller, number):
+                    pressed.add(name)
+            x = self.sdl.SDL_GameControllerGetAxis(self.controller, 0)
+            y = self.sdl.SDL_GameControllerGetAxis(self.controller, 1)
+            if abs(x) > 16000:
+                pressed.add('left' if x < 0 else 'right')
+            if abs(y) > 16000:
+                pressed.add('up' if y < 0 else 'down')
+        for action in ('select', 'back'):
+            if action in pressed - self.previous:
+                (self.select if action == 'select' else self.back)()
+                if self.closed:
+                    return
+        for action in ('up', 'down', 'left', 'right'):
+            if action in pressed and (action not in self.previous or time.monotonic() >= self.repeat_at):
+                self.navigate(action)
+                self.repeat_at = time.monotonic() + 0.25
+                break
+        self.previous = pressed
+        self.window.after(40, self.poll)
+
+    def close(self):
+        self.closed = True
+        if self.controller:
+            self.sdl.SDL_GameControllerClose(self.controller)
+            self.controller = None
+        if self.sdl:
+            self.sdl.SDL_QuitSubSystem(0x2000)
+
+
+class Dialog:
+    def __init__(self, message, pin=False):
+        import tkinter as tk
+        self.tk = tk
+        self.root = tk.Tk()
+        self.root.title('Family Cinema')
+        self.root.configure(bg='#101827')
+        self.root.attributes('-fullscreen', True)
+        self.pin = pin
+        self.value = ''
+        self.result = None
+        self.index = 0
+        self.buttons = []
+        frame = tk.Frame(self.root, bg='#101827')
+        frame.place(relx=0.5, rely=0.5, anchor='center')
+        tk.Label(frame, text=message, wraplength=900, fg='white', bg='#101827',
+                 font=('DejaVu Sans', 23), justify='center').pack(pady=18)
+        self.display = tk.Label(frame, text='', fg='#93C5FD', bg='#101827', font=('DejaVu Sans', 30))
+        self.display.pack(pady=8)
+        grid = tk.Frame(frame, bg='#101827')
+        grid.pack()
+        keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', 'OK'] if pin else ['Continue']
+        for index, key in enumerate(keys):
+            button = tk.Button(grid, text=key, font=('DejaVu Sans', 24), width=7, height=2,
+                               command=lambda k=key: self.activate(k), takefocus=False,
+                               relief='flat', borderwidth=4)
+            button.grid(row=index // 3, column=index % 3, padx=8, pady=8)
+            self.buttons.append(button)
+        tk.Label(frame, text='Arrows / D-pad: move   •   Enter / A: select   •   Esc / B: back',
+                 fg='#CBD5E1', bg='#101827', font=('DejaVu Sans', 15)).pack(pady=20)
+        self.root.bind('<Key>', self.key)
+        self.root.protocol('WM_DELETE_WINDOW', self.cancel)
+        self.pad = Gamepad(self.root, self.navigate, self.select, self.cancel)
+        self.highlight()
+        self.root.after(100, self.root.focus_force)
+
+    def highlight(self):
+        for index, button in enumerate(self.buttons):
+            button.configure(bg='#60A5FA' if index == self.index else '#273449',
+                             fg='#101827' if index == self.index else 'white')
+        self.display.configure(text='●' * len(self.value))
+
+    def navigate(self, direction):
+        delta = {'left': -1, 'right': 1, 'up': -3, 'down': 3}[direction]
+        self.index = (self.index + delta) % len(self.buttons)
+        self.highlight()
+
+    def select(self):
+        self.activate(self.buttons[self.index]['text'])
+
+    def activate(self, key):
+        if key in ('OK', 'Continue'):
+            self.result = self.value if self.pin else True
+            self.finish()
+        elif key == 'Clear':
+            self.value = self.value[:-1]
+        elif len(self.value) < 8:
+            self.value += key
+        if self.root.winfo_exists():
+            self.highlight()
+
+    def key(self, event):
+        if event.keysym in ('Left', 'Right', 'Up', 'Down'):
+            self.navigate(event.keysym.lower())
+        elif event.keysym in ('Return', 'KP_Enter'):
+            self.select()
+        elif event.keysym == 'Escape':
+            self.cancel()
+        elif self.pin and event.char in '0123456789' and len(event.char) == 1:
+            self.activate(event.char)
+        elif self.pin and event.keysym in ('BackSpace', 'Delete'):
+            self.activate('Clear')
+        return 'break'
+
+    def cancel(self):
+        self.result = None
+        self.finish()
+
+    def finish(self):
+        self.pad.close()
+        self.root.quit()
+        self.root.withdraw()
+
+    def run(self):
+        self.root.mainloop()
+        self.root.destroy()
+        return self.result
+
+
+def browser(lease, setup=False):
+    profile = Path.home() / '.config/family-cinema/chrome'
+    profile.mkdir(parents=True, exist_ok=True, mode=0o700)
+    process = None
+    try:
+        request({'op': 'heartbeat', 'token': lease['token']})
+        command = ['/usr/bin/google-chrome-stable', f'--user-data-dir={profile}',
+                   '--no-first-run', '--no-default-browser-check', '--disable-session-crashed-bubble',
+                   '--password-store=basic', '--ozone-platform=x11']
+        command += ['--start-maximized'] if setup else ['--kiosk']
+        process = subprocess.Popen(command + [lease['url']], stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL)
+        while process.poll() is None:
+            time.sleep(0.5)
+            request({'op': 'heartbeat', 'token': lease['token']})
+    finally:
+        if process and process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+        try:
+            request({'op': 'lock', 'token': lease['token']})
+        except (OSError, ValueError, RuntimeError):
+            # Service's stop hook and heartbeat expiry also terminate this account's browser.
+            pass
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser()
+    parser.add_argument('action', choices=('play', 'parent', 'lock', 'refresh', 'switch-user', 'empty'))
+    parser.add_argument('target', nargs='?')
+    args = parser.parse_args(argv)
+    import pwd
+    if pwd.getpwuid(os.getuid()).pw_name != MEDIA_USER:
+        parser.error('Run the TV client inside the family-media graphical session.')
+    if args.action == 'lock':
+        request({'op': 'lock'})
+        return
+    if args.action == 'switch-user':
+        request({'op': 'lock'})
+        subprocess.run(['/usr/bin/gdmflexiserver'], check=True)
+        return
+    if args.action == 'refresh':
+        request({'op': 'lock'})
+        subprocess.run(['/usr/bin/pkill', '-TERM', '-u', str(os.getuid()), '-x', 'flex-launcher'], check=False)
+        return
+    if args.action == 'empty':
+        Dialog('No approved titles yet. An administrator can add them with the family-cinema command.').run()
+        return
+    runtime = Path('/run/user') / str(os.getuid())
+    with (runtime / 'family-cinema-playback.lock').open('w') as stream:
+        try:
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        if args.action == 'parent':
+            pin = Dialog('Enter the parent PIN', pin=True).run()
+            if pin is None:
+                return
+            lease = request({'op': 'unlock', 'provider': args.target, 'pin': pin})
+            pin = None
+        else:
+            lease = request({'op': 'play', 'id': int(args.target)})
+        browser(lease, setup=args.target in ('setup', 'gamepad'))
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception as error:
+        message = str(error)
+        if isinstance(error, (OSError, subprocess.SubprocessError)):
+            message = 'The media controller or session is unavailable. Use Ctrl+Alt+F3 to sign in as an administrator.'
+        try:
+            Dialog(message).run()
+        except Exception:
+            print(message, file=sys.stderr)
+        sys.exit(1)

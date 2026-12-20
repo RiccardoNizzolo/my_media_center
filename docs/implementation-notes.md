@@ -1,0 +1,53 @@
+# Implementation status — 2026-12-20
+
+The original `family-cinema-specification.md` describes a hypothetical embedded
+installer and contains historical “implemented” statuses. This repository now
+contains the installer and separate supporting source files. This note records
+the actual boundary; no hardware acceptance result is implied.
+
+Deliberate changes from that draft:
+
+| Area | Implemented behavior |
+| --- | --- |
+| Restricted playback | Disabled per provider by default. Root CLI can enable supervised experimental playback explicitly. FR-05 remains unestablished. |
+| Locked policy | Deny-all between playback sessions. A currently selected approved URL is allowed only during an experimental playback lease. |
+| Parent scope | Only the selected provider's domains are opened; remote help and gamepad setup open their respective extension pages and Chrome policy inspection. |
+| Session lifetime | Monotonic 30-minute parent deadline and 15-second heartbeat expiry. Experimental approved playback has a six-hour cap. |
+| IPC | Adds `play` and `heartbeat`. PIN unlock takes a provider; responses include an opaque lease token. Late cleanup cannot close a newer session. |
+| Navigation | G10S USB keyboard/mouse remote: local browser spatial navigation and search keyboard. Flex and Tk accept arrows; optional SDL/Remapad gamepad support. Live provider navigation and CEC remain unverified. |
+| Extensions | Other extensions blocked; Remapad and the local G10S adapter force-installed. OpenSSL signs the local CRX3 package with a persistent root-only key; Chrome uses root-owned local-file update metadata with override_update_url. No unpacked extension, disabled browser sandbox or network listener. |
+| Browser profile | Persistent user-owned profile; basic password store avoids keyring prompts. Its security relies on the OS account/home permissions. |
+| Configuration | Modular repository sources, not a standalone self-contained shell file. |
+| Download trust | Flex version/checksum pinned. Chrome current official HTTPS package is not pinned; package metadata is checked. Remapad follows store updates. |
+| Rollback | Restore recorded original integration files; remove active Chrome policy and media session integration. Keep data, keys, account and packages. Refuse external edits to integration files; permit AccountsService changes outside managed session fields. |
+| Docker | Optional Ubuntu-packaged Docker/Compose, retaining existing Docker CE if detected. |
+| VacuumTube | Deferred. The default install uses Chrome for all providers, preserving one playback lifecycle. VacuumTube has its own profile/process and needs separate parental-control integration. |
+
+No provider credentials are bundled. The controller does not decrypt, extract or
+redistribute streams. Provider sites and their ordinary Chrome playback handle DRM.
+Netflix/Prime playback quality remains provider/platform-dependent.
+
+Openbox, X11 and Chrome kiosk mode are not a tamper-resistant account sandbox.
+The prototype does not prevent arbitrary code running as the media account from
+capturing input, reading that account's profile, or attempting alternate clients.
+Machine-wide Chrome policy also affects administrators. Stronger confinement and
+provider-supported entitlement controls remain separate work.
+
+## Validation evidence
+
+The development environment is macOS. Local automated checks cover pure Python
+logic, socket framing via socket pairs, configuration generation, CRX packaging and
+simulated installer transitions. Chromium fixture tests cover spatial selection,
+search input/submission, dialogs, Back, mouse editing, dynamic cards and playback
+key routing. These fixtures are not provider-page snapshots or DRM playback tests.
+The downloaded Flex package's metadata and bundled sample
+configuration were inspected. Ubuntu systemd/GDM, actual apt changes, DRM playback,
+HDMI audio, real controller input and effective browser policy require the target
+machine tests in `acceptance.md`, including managed installation of the local
+extension in Linux Chrome. The optional Tk test requires a display and
+Tkinter; CI supplies Xvfb on Ubuntu but is not claimed to have run until observed.
+
+Observed locally on 2026-12-20: 43 Python checks passed, two Tk/display checks
+skipped; eight Chromium browser-fixture checks passed. Shell syntax, Python/JS
+syntax and installer dry-run passed. ShellCheck and the Ubuntu CI jobs have not
+been observed running in this environment.

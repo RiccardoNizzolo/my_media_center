@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Family Cinema Remote",
+  "description": "Arrow-key navigation and a search keyboard for the Family Cinema USB remote.",
+  "version": "1.0.0",
+  "options_page": "help.html",
+  "content_scripts": [{
+    "matches": [
+      "https://*.netflix.com/*",
+      "https://*.primevideo.com/*",
+      "https://www.amazon.it/gp/video/*",
+      "https://www.amazon.com/gp/video/*",
+      "https://www.amazon.it/dp/*",
+      "https://www.amazon.com/dp/*",
+      "https://www.youtube.com/*"
+    ],
+    "js": ["navigation.js"],
+    "css": ["navigation.css"],
+    "run_at": "document_idle"
+  }]
+}
