@@ -93,7 +93,7 @@ experiments. This configuration is separate from the G10S adapter.
 | Provider browsing | G10S arrows move the cyan selection; OK/Enter activates; Back (`Escape`, `BrowserBack` or non-editing `Backspace`) closes a recognized dialog or navigates back. |
 | Search keyboard | Arrows + OK choose letters; Search submits; Back/Escape closes. A Back key emitting Backspace deletes a character. Physical typing also works. |
 | Video player | Native site arrow shortcuts; OK toggles play/pause. Use the air mouse for subtitle/audio controls; a keyboard's Tab enables navigation among player controls. |
-| Stop playback and relock | F10 or a remote Home button that emits `XF86HomePage`; a mapped Remapad close-tab action also ends the session. |
+| Stop playback and relock | F10 or a remote Home button that emits `XF86HomePage` or `XF86Back` (observed on the target G10S); a mapped Remapad close-tab action also ends the session. |
 | Administrator desktop | Press F9 from any screen, or select Main account (F9); choose your account and authenticate with its Ubuntu password. |
 | Restart PC | Press F12 or select Restart (F12). Select Restart in the confirmation; Cancel is selected initially. Save work in other accounts first. |
 | Recovery | Ctrl+Alt+F3, then authenticate with the administrator account. |
@@ -107,6 +107,13 @@ search fields; passwords retain native editing. Voice input and HDMI-CEC are not
 configured. G10S variants can emit different Home/Back keys; verify the key codes
 on the target instead of assuming every variant matches. Volume keys depend on
 the target desktop/audio mapping and are not configured by this prototype.
+
+The target remote's Home button emits `XF86Back`, so Openbox reserves that key
+globally for returning to the launcher and relocking, just like F10. Any other
+button emitting the same key will also relock instead of navigating back.
+Use the target remote's **Del** button (`Backspace`, keysym `0xff08`) to close a
+recognized dialog or go back through browser history. In a text field or the
+on-screen search keyboard, Del deletes a character instead.
 
 Parent mode lasts **30 minutes from successful authentication**, regardless of
 activity. Exiting Chrome, pressing F10, switching users, timing out, or restarting

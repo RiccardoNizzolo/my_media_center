@@ -8,6 +8,8 @@
     <keybind key="F10"><action name="Execute"><command>/usr/bin/python3 -I /opt/family-cinema/client.py lock</command></action></keybind>
     <keybind key="A-F4"><action name="Close"/></keybind>
     <keybind key="XF86HomePage"><action name="Execute"><command>/usr/bin/python3 -I /opt/family-cinema/client.py lock</command></action></keybind>
+    <!-- The target G10S Home button emits XF86Back. -->
+    <keybind key="XF86Back"><action name="Execute"><command>/usr/bin/python3 -I /opt/family-cinema/client.py lock</command></action></keybind>
   </keyboard>
   <mouse/>
   <applications>

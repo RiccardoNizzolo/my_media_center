@@ -41,7 +41,12 @@ Keep PINs, passwords, cookies and account tokens out of logs/screenshots.
   Do not count launcher-only navigation as success inside Netflix/Prime.
 - Intended device: **G10S 2.4GHz USB air mouse**. Test with gyro off for arrows/OK,
   then gyro on for pointer fallback. Record actual Back/Home key codes; Back may
-  emit Escape, BrowserBack or Backspace. Confirm all rows and carousel arrows can
+  emit Escape, BrowserBack or Backspace. The target Home button emits XF86Back;
+  confirm it stops playback and relocks like F10. Openbox reserves XF86Back globally,
+  so use the target remote's Del button (Backspace, 0xff08) for browser navigation.
+  Confirm Del closes recognized dialogs or goes back while browsing, and deletes
+  text in input fields and the on-screen search keyboard.
+  Confirm all rows and carousel arrows can
   be reached; test searching with only arrows/OK, including Delete and Search.
   Password/CAPTCHA entry, subtitles/audio, volume and the microphone may need
   pointer/keyboard or additional device-specific mapping. Voice is not configured.
