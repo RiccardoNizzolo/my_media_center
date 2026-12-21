@@ -197,7 +197,8 @@ class Dialog:
 
 class TitleList(Dialog):
     """Scrollable catalogue with an image and a permanently visible title per row."""
-    def __init__(self, provider, rows=None, heading=None, message='Select an approved title to watch'):
+    def __init__(self, provider=None, rows=None, heading=None,
+                 message='Select an approved title to watch', back=True):
         import tkinter as tk
         self.tk = tk
         self.root = tk.Tk()
@@ -209,8 +210,9 @@ class TitleList(Dialog):
         self.index = 0
         self.buttons = []
         self.rows = rows if rows is not None else [
-            row for row in json.loads((CONFIG / 'catalog.json').read_text()) if row['provider'] == provider]
-        tk.Label(self.root, text=heading or PROVIDERS[provider][0], fg='white', bg='#101827',
+            row for row in json.loads((CONFIG / 'catalog.json').read_text())
+            if provider is None or row['provider'] == provider]
+        tk.Label(self.root, text=heading or (PROVIDERS[provider][0] if provider else 'Family Cinema'), fg='white', bg='#101827',
                  font=('DejaVu Sans', 30)).pack(pady=16)
         tk.Label(self.root, text=message,
                  fg='#CBD5E1', bg='#101827', font=('DejaVu Sans', 18)).pack()
@@ -227,12 +229,15 @@ class TitleList(Dialog):
         window = self.canvas.create_window((0, 0), window=frame, anchor='nw')
         frame.bind('<Configure>', lambda event: self.canvas.configure(scrollregion=self.canvas.bbox('all')))
         self.canvas.bind('<Configure>', lambda event: self.canvas.itemconfigure(window, width=event.width))
-        try:
-            self.image = tk.PhotoImage(file=str(APP / 'icons' / (provider + '.png'))).subsample(4)
-        except tk.TclError:
-            self.image = None
+        self.images = {}
         for index, row in enumerate(self.rows):
-            button = tk.Button(frame, text=row['name'], image=self.image, compound='left',
+            icon = row.get('icon', row.get('provider', provider)) or 'back'
+            if icon not in self.images:
+                try:
+                    self.images[icon] = tk.PhotoImage(file=str(APP / 'icons' / (icon + '.png'))).subsample(4)
+                except tk.TclError:
+                    self.images[icon] = None
+            button = tk.Button(frame, text=row['name'], image=self.images[icon], compound='left',
                                anchor='w', justify='left', padx=16, pady=12,
                                font=('DejaVu Sans', 24), relief='flat', takefocus=False,
                                command=lambda i=index: self.choose(i))
@@ -242,10 +247,11 @@ class TitleList(Dialog):
         if not self.rows:
             tk.Label(frame, text='No approved titles yet', fg='white', bg='#101827',
                      font=('DejaVu Sans', 24)).pack(pady=30)
-        back = tk.Button(frame, text='Back', font=('DejaVu Sans', 24),
-                         command=self.cancel, takefocus=False, relief='flat', pady=12)
-        back.pack(fill='x', pady=6)
-        self.buttons.append(back)
+        if back:
+            button = tk.Button(frame, text='Back', font=('DejaVu Sans', 24),
+                               command=self.cancel, takefocus=False, relief='flat', pady=12)
+            button.pack(fill='x', pady=6)
+            self.buttons.append(button)
         self.root.bind('<Key>', self.key)
         self.root.protocol('WM_DELETE_WINDOW', self.cancel)
         self.pad = Gamepad(self.root, self.navigate, self.select, self.cancel)
@@ -284,6 +290,12 @@ class TitleList(Dialog):
 
 def title_lease(title_id):
     result = request({'op': 'play', 'id': title_id})
+    if 'videos' in result:
+        video_id = TitleList('youtube', rows=result['videos'], heading=result['name'],
+                             message=result['coverage']).run()
+        if video_id is None:
+            return None
+        return request({'op': 'play', 'id': title_id, 'video_id': video_id})
     if 'episodes' in result:
         episode_id = TitleList('netflix', rows=result['episodes'], heading=result['name'],
                                message=result['coverage']).run()
@@ -291,6 +303,41 @@ def title_lease(title_id):
             return None
         return request({'op': 'play', 'id': title_id, 'episode_id': episode_id})
     return result
+
+
+def home_rows():
+    titles = json.loads((CONFIG / 'catalog.json').read_text())
+    return titles + [
+        {'id': 'parent-menu', 'name': 'Parent mode', 'icon': 'parent'},
+        {'id': 'switch-user', 'name': 'Main account (F9)', 'icon': 'user'},
+        {'id': 'refresh', 'name': 'Refresh titles', 'icon': 'refresh'},
+        {'id': 'restart', 'name': 'Restart (F12)', 'icon': 'restart'},
+    ]
+
+
+def parent_menu():
+    rows = [{'id': key, 'name': label, 'provider': key} for key, (label, _) in PROVIDERS.items()]
+    rows += [
+        {'id': 'setup', 'name': 'G10S remote help', 'icon': 'parent'},
+        {'id': 'gamepad', 'name': 'Gamepad setup', 'icon': 'parent'},
+    ]
+    target = TitleList(rows=rows, heading='Parent mode', message='Enter your PIN to continue').run()
+    if target is not None:
+        main(['parent', target])
+
+
+def home():
+    while True:
+        selected = TitleList(rows=home_rows(), heading='Family Cinema', back=False).run()
+        try:
+            if type(selected) is int:
+                main(['play', str(selected)])
+            elif selected == 'parent-menu':
+                parent_menu()
+            elif selected in ('switch-user', 'refresh', 'restart'):
+                main([selected])
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+            Dialog(str(error)).run()
 
 
 def browser(lease, setup=False):
@@ -325,12 +372,15 @@ def browser(lease, setup=False):
 
 def main(argv=None):
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=('play', 'browse', 'parent', 'lock', 'refresh', 'switch-user', 'restart', 'empty'))
+    parser.add_argument('action', choices=('home', 'play', 'browse', 'parent', 'lock', 'refresh', 'switch-user', 'restart', 'empty'))
     parser.add_argument('target', nargs='?')
     args = parser.parse_args(argv)
     import pwd
     if pwd.getpwuid(os.getuid()).pw_name != MEDIA_USER:
         parser.error('Run the TV client inside the family-media graphical session.')
+    if args.action == 'home':
+        home()
+        return
     if args.action == 'lock':
         request({'op': 'lock'})
         return

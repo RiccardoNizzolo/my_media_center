@@ -71,3 +71,13 @@ or watch wildcard is granted. YouTube
 channel links allow only the channel page under the selected-URL policy.
 The original specification's empty-catalog and watch-only input descriptions are
 superseded by this upgrade. Approved-title launch now works without experimental opt-in or a PIN, as requested.
+
+The graphical session now starts `client.py home` instead of Flex Launcher. Its
+single scrolling list contains every catalogue row plus parent/system controls;
+provider menus remain only inside Parent mode. The compatibility Flex menu points
+to the same home screen. Returning from playback reloads catalogue data.
+
+Bluey's installed `youtube-catalog.json` maps the approved channel to 10 verified
+video IDs and readable names. The controller checks channel membership before
+launching a direct watch URL; only that URL and YouTube consent are allowed. There
+is no runtime scraping, whole-channel wildcard or automatic catalogue expansion.

@@ -23,7 +23,7 @@ lock_media
 /usr/bin/openbox --config-file /opt/family-cinema/openbox.xml &
 window_manager=$!
 while [[ -f /etc/family-cinema/enabled ]] && kill -0 "$window_manager" 2>/dev/null; do
-    /usr/bin/flex-launcher -c /etc/family-cinema/flex.ini
+    /usr/bin/python3 -I /opt/family-cinema/client.py home
     lock_media
     sleep 1
 done

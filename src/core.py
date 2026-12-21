@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (CONFIG, HEARTBEAT_SECONDS, MEDIA_USER, PARENT_DOMAINS,
                     PARENT_SECONDS, PROVIDERS, REMAPAD_ID, REMAPAD_OPTIONS,
                     SOCKET, Store, canonical_url, export_catalog, navigation_config, netflix_title,
-                    pin_valid, url_filter, write_policy)
+                    pin_valid, url_filter, write_policy, youtube_channel)
 
 
 def kill_browser():
@@ -133,6 +133,18 @@ class Controller:
             if title is None:
                 raise ValueError('Title not found. Refresh the launcher.')
             url = canonical_url(title['provider'], title['url'])
+            channel = youtube_channel(url) if title['provider'] == 'youtube' else None
+            if channel:
+                if 'video_id' not in request:
+                    return {'ok': True, 'name': title['name'], 'videos': channel['videos'],
+                            'coverage': channel['coverage']}
+                video_id = request['video_id']
+                if not isinstance(video_id, str) or not any(v['id'] == video_id for v in channel['videos']):
+                    raise ValueError('That video does not belong to this approved channel list.')
+                url = canonical_url('youtube', f'https://www.youtube.com/watch?v={video_id}')
+                return self.grant(url, [url_filter(url), 'https://.consent.youtube.com/'], False)
+            if 'video_id' in request:
+                raise ValueError('This title has no approved video list.')
             metadata = netflix_title(url) if title['provider'] == 'netflix' else None
             if metadata and metadata['kind'] == 'series':
                 episodes = metadata['episodes']
@@ -151,7 +163,10 @@ class Controller:
                 raise ValueError('This title has no approved episode list.')
             if metadata:
                 url = metadata['url']
-            return self.grant(url, [url_filter(url)], False)
+            allow = [url_filter(url)]
+            if title['provider'] == 'youtube':
+                allow.append('https://.consent.youtube.com/')
+            return self.grant(url, allow, False)
         raise ValueError('Unknown operation.')
 
 

@@ -57,14 +57,14 @@ class DialogTests(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get('DISPLAY'), 'Requires X11/Xvfb and python3-tk')
 class TitleListTests(unittest.TestCase):
-    def make_list(self, rows):
+    def make_list(self, rows, provider='youtube'):
         from client import TitleList
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         directory = Path(temporary.name)
         (directory / 'catalog.json').write_text(json.dumps(rows))
         with patch('client.CONFIG', directory):
-            dialog = TitleList('youtube')
+            dialog = TitleList(provider)
         self.addCleanup(dialog.root.destroy)
         self.addCleanup(dialog.pad.close)
         return dialog
@@ -86,3 +86,15 @@ class TitleListTests(unittest.TestCase):
         dialog.navigate('down')
         dialog.select()
         self.assertIsNone(dialog.result)
+
+    def test_unified_list_shows_and_selects_titles_across_providers(self):
+        rows = [{'id': 1, 'provider': 'youtube', 'name': 'Bluey'},
+                {'id': 2, 'provider': 'netflix', 'name': 'Daniel Tiger'},
+                {'id': 3, 'provider': 'prime', 'name': 'Prime movie'}]
+        dialog = self.make_list(rows, provider=None)
+        self.assertEqual([button['text'] for button in dialog.buttons[:-1]],
+                         ['Bluey', 'Daniel Tiger', 'Prime movie'])
+        self.assertEqual(set(dialog.images), {'youtube', 'netflix', 'prime'})
+        dialog.navigate('down')
+        dialog.select()
+        self.assertEqual(dialog.result, 2)

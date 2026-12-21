@@ -1,7 +1,7 @@
 # Family Cinema
 
 An experimental installer for an Ubuntu mini PC connected to a TV. It combines
-**Flex Launcher 2.2**, **Google Chrome**, a **G10S keyboard-remote adapter**,
+**a unified Tk title launcher**, **Google Chrome**, a **G10S keyboard-remote adapter**,
 **Remapad** for optional gamepads, and a local parental controller.
 
 Target: **Ubuntu 24.04 LTS Desktop, amd64, GDM3**. Install from an existing
@@ -88,7 +88,7 @@ experiments. This configuration is separate from the G10S adapter.
 
 | Surface | Controls |
 | --- | --- |
-| Flex Launcher | Left/right arrows or gamepad D-pad; Enter/A selects; Esc/B goes back. |
+| Title launcher | Up/down arrows or gamepad D-pad; Enter/A selects; Esc/B goes back. |
 | PIN and message screens | Arrows or D-pad/left stick; Enter/A selects; Esc/B cancels. Digits can also be typed directly; select OK to submit. SDL-supported gamepads are detected while the dialog is open. |
 | Provider browsing | G10S arrows move the cyan selection; OK/Enter activates; Back (`Escape`, `BrowserBack` or non-editing `Backspace`) closes a recognized dialog or navigates back. |
 | Search keyboard | Arrows + OK choose letters; Search submits; Back/Escape closes. A Back key emitting Backspace deletes a character. Physical typing also works. |
@@ -168,15 +168,20 @@ next-episode navigation within that list. Other episodes must be added explicitl
 A series ID is never assumed to be a playable episode ID. The two verified movies
 Pallino and Secrets of Squirrels open their direct `/watch/ID` links. Unknown browse
 links retain their original behavior and may still be blocked after a redirect.
-The YouTube entry permits the channel's videos page only; it does not automatically
-permit every `/watch` URL linked from that page. Add individual video URLs for
-direct playback, or use Parent mode for channel browsing. These entries are not a guarantee of title/channel
-confinement or successful playback under Chrome URL restrictions.
+Bluey opens a local list of 10 videos verified from the
+[official channel](https://www.youtube.com/@BlueyOfficialChannel/videos), bundled
+in `src/youtube-catalog.json`. Selecting a video launches its direct YouTube watch
+URL without PIN, avoiding channel-page redirects. Only the selected video and
+YouTube's consent page are allowed for that session. This is a fixed list, not the
+channel's entire or automatically updated catalogue. Other channels still need
+individual video entries or Parent mode.
+
 
 ## Approved catalog
 
-Select a provider in normal mode to open a scrolling list with provider images
-and large, wrapping title names. Use Up/Down or the D-pad to move, Enter/A to
+The main screen shows every approved title in one scrolling list, across Netflix,
+Prime Video and YouTube, with provider images and large, wrapping title names.
+Parent mode, Main account, Refresh titles and Restart appear below the titles. Use Up/Down or the D-pad to move, Enter/A to
 select, and Esc/B to return. Images currently identify the provider, not the movie.
 Selecting a whitelisted movie opens playback directly, without a parent PIN.
 For supported series, select an episode from the local list first.
@@ -202,7 +207,7 @@ does not imply per-episode approval. The catalog limit is 500 entries. Title nam
 are display data; only validated numeric IDs are put in launch commands.
 
 Catalog changes stop active media playback and relock. Select **Refresh titles**
-on the TV to reload Flex Launcher's menu. A normal reinstall preserves the catalog,
+on the TV to reload the unified title list. A normal reinstall preserves the catalog,
 PIN and provider sessions.
 
 Approved-title launch is always available; the previous `experimental-playback`

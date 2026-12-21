@@ -87,8 +87,8 @@ class CatalogTests(StoreFixture, unittest.TestCase):
                        'https://www.netflix.com/watch/12345678')
         export_catalog(self.store, self.directory)
         menu = (self.directory / 'flex.ini').read_text()
-        entry = next(line for line in menu.splitlines() if line.startswith('Entry=Netflix;'))
-        self.assertEqual(entry.split(';')[2], '/usr/bin/python3 -I /opt/family-cinema/client.py browse netflix')
+        entry = next(line for line in menu.splitlines() if line.startswith('Entry=All titles;'))
+        self.assertEqual(entry.split(';')[2], '/usr/bin/python3 -I /opt/family-cinema/client.py home')
         self.assertNotIn('Movie $', menu)
         self.assertEqual(json.loads((self.directory / 'catalog.json').read_text())[0]['name'],
                          'Movie $(touch /tmp/never) `echo no`')
@@ -213,7 +213,8 @@ class ControllerTests(unittest.TestCase):
             self.assertFalse(result['parent'])
             self.assertEqual(result['url'], self.store.titles()[0]['url'])
             self.assertEqual(result['seconds'], 6 * 60 * 60)
-            self.assertEqual(self.effects[-1][1], ['https://.www.youtube.com/watch?v=AbC_123-xyz'])
+            self.assertEqual(self.effects[-1][1], ['https://.www.youtube.com/watch?v=AbC_123-xyz',
+                                                 'https://.consent.youtube.com/'])
 
     def test_parent_title_requires_pin_and_uses_catalog_url(self):
         request = {'op': 'unlock', 'id': 1, 'provider': 'youtube', 'pin': 'wrong'}
@@ -237,12 +238,48 @@ class ControllerTests(unittest.TestCase):
         result = self.controller.dispatch({'op': 'play', 'id': 1, 'url': 'https://evil.example'})
         self.assertEqual(result['url'], self.store.titles()[0]['url'])
         self.assertFalse(result['parent'])
-        self.assertEqual(self.effects[-1][1], ['https://.www.youtube.com/watch?v=AbC_123-xyz'])
+        self.assertEqual(self.effects[-1][1], ['https://.www.youtube.com/watch?v=AbC_123-xyz',
+                                                 'https://.consent.youtube.com/'])
 
     def netflix_series(self):
         self.store.titles = lambda: [{'id': 42, 'name': 'Daniel Tiger', 'provider': 'netflix',
                                      'url': 'https://www.netflix.com/browse?jbv=70278879'}]
         self.store.verify_pin = lambda pin: self.fail('Series playback must not check a PIN')
+
+    def bluey_channel(self):
+        self.store.titles = lambda: [{'id': 42, 'name': 'Bluey Official Channel', 'provider': 'youtube',
+                                     'url': 'https://www.youtube.com/@BlueyOfficialChannel/videos'}]
+        self.store.verify_pin = lambda pin: self.fail('Bluey playback must not check a PIN')
+
+    def test_bluey_selection_returns_verified_videos_without_opening_channel_page(self):
+        self.bluey_channel()
+        effects = self.effects.copy()
+        result = self.controller.dispatch({'op': 'play', 'id': 42})
+        self.assertEqual(len(result['videos']), 10)
+        self.assertEqual(result['videos'][0]['id'], 'LD4AF_caU60')
+        self.assertIn('Bluey', result['videos'][0]['name'])
+        self.assertEqual(self.effects, effects)
+        self.assertIsNone(self.controller.token)
+        self.assertLess(len(json.dumps(result).encode()) + 1, 4096)
+
+    def test_bluey_video_launches_directly_without_pin(self):
+        self.bluey_channel()
+        result = self.controller.dispatch({'op': 'play', 'id': 42, 'video_id': 'LD4AF_caU60',
+                                           'url': 'https://www.youtube.com/watch?v=AbC_123-xyz'})
+        self.assertFalse(result['parent'])
+        self.assertEqual(result['url'], 'https://www.youtube.com/watch?v=LD4AF_caU60')
+        self.assertEqual(self.effects[-1][1], ['https://.www.youtube.com/watch?v=LD4AF_caU60',
+                                             'https://.consent.youtube.com/'])
+
+    def test_bluey_rejects_unlisted_video_and_deleted_channel(self):
+        self.bluey_channel()
+        for value in ('AbC_123-xyz', True, 70276828):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.controller.dispatch({'op': 'play', 'id': 42, 'video_id': value})
+        self.store.titles = lambda: []
+        with self.assertRaises(ValueError):
+            self.controller.dispatch({'op': 'play', 'id': 42, 'video_id': 'LD4AF_caU60'})
+        self.assertIsNone(self.controller.token)
 
     def test_series_selection_returns_episode_list_without_browser_lease(self):
         self.netflix_series()

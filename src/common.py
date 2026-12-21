@@ -127,6 +127,14 @@ def netflix_title(url):
     return metadata
 
 
+def youtube_channel(url):
+    url = canonical_url('youtube', url)
+    if urlsplit(url).path == '/watch':
+        return None
+    catalog = json.loads(Path(__file__).with_name('youtube-catalog.json').read_text())
+    return catalog.get(url)
+
+
 def pin_valid(pin):
     return isinstance(pin, str) and re.fullmatch(r'[0-9]{6,8}', pin) is not None
 
@@ -309,8 +317,7 @@ LStickX-=:left
 LStickX+=:right
 
 [Family Cinema]''']
-    for key, (label, _) in PROVIDERS.items():
-        sections.append(f'Entry={label};{icon}/{key}.png;{client} browse {key}')
+    sections.append(f'Entry=All titles;{icon}/back.png;{client} home')
     sections.extend([
         f'Entry=Parent mode;{icon}/parent.png;:submenu Parent mode',
         f'Entry=Main account (F9);{icon}/user.png;{client} switch-user',

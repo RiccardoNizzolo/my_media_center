@@ -96,6 +96,9 @@ class InstallerLifecycleTests(unittest.TestCase):
         install.install(self.args)
         self.assertEqual((self.paths['APP'] / 'netflix-catalog.json').read_bytes(),
                          (install.SOURCE / 'src/netflix-catalog.json').read_bytes())
+        self.assertEqual((self.paths['APP'] / 'youtube-catalog.json').read_bytes(),
+                         (install.SOURCE / 'src/youtube-catalog.json').read_bytes())
+        self.assertIn('client.py home', (self.paths['APP'] / 'session.sh').read_text())
         store = Store(self.paths['DATABASE'])
         self.assertEqual(len(store.titles()), 6)
         self.assertFalse(store.get('experimental_netflix', False))

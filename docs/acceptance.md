@@ -89,15 +89,14 @@ Result template:
   is Cancel, Escape cancels, and explicit Restart reboots. Save other accounts' work first.
 - Confirm restart works with another logged-in account and respects application inhibitors.
 - Confirm rollback removes the Family Cinema restart polkit rule.
-- Verify the Netflix title-selection links and Bluey channel page on the real providers;
-  channel videos need separate approvals or Parent mode. Do not equate opening a page
-  with enforcement of all linked content.
+- Verify the local Netflix episode and Bluey video pickers on the real providers.
+  Do not equate opening a page with enforcement of all linked content.
 
 ## Readable catalogue upgrade
 
 - Reinstall over the old starter catalogue and verify Netflix numeric labels become
   the verified names in README. Preserve custom labels and deleted entries.
-- Open a provider list, check wrapping long titles and D-pad scrolling, then select
+- Open the unified home list, check wrapping long titles and D-pad scrolling, then select
   a title. No Parent PIN prompt should appear. Parent mode must still require PIN.
 
 ## Netflix series playback
@@ -113,3 +112,14 @@ Result template:
 - Cancel the local episode picker: no browser or parent session should start.
 - These are target-device checks; the Python tests verify routing and policy
   generation, not authenticated Netflix playback or DRM.
+
+## Unified home and Bluey videos
+
+- Log in to Family Cinema: titles from all providers should be visible in the same
+  scrolling list without choosing Netflix, Prime or YouTube first.
+- Select Bluey, then one of its 10 verified videos. Confirm Chrome opens a direct
+  watch URL without PIN. Complete YouTube consent if requested, then check playback.
+- Cancel the video picker: return to the unified home. Exit playback with F10:
+  return to the unified home. Verify Parent mode, account switching and restart.
+- Add/remove a title with the administrator CLI, return home and verify the list
+  reloads. Confirm an empty catalogue still exposes the system controls.
