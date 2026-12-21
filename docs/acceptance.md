@@ -20,7 +20,7 @@ Keep PINs, passwords, cookies and account tokens out of logs/screenshots.
   Reinstall a changed adapter source and confirm its version updates with the same
   extension ID. Confirm the administrator Chrome
   effect and independent Firefox use.
-- Verify Switch user reaches GDM; if unsupported, test Ctrl+Alt+F3 recovery.
+- Verify Main account and F9 reach GDM from both the launcher and Netflix; if unsupported, test Ctrl+Alt+F3 recovery.
 - Reinstall: keep PIN, catalog and provider profile. Exercise `--no-autologin`,
   manual media login, and restoring autologin.
 - In a disposable VM, interrupt an install after account/package/configuration
@@ -75,3 +75,16 @@ Result template:
 | Date / versions | Test | Provider / title / input | Pass / fail / blocked | Evidence / follow-up |
 | --- | --- | --- | --- | --- |
 | | | | | |
+
+## Upgrade controls and starter catalog
+
+- Upgrade an existing installation; verify the six starter links are imported once,
+  existing titles and PIN persist, and deleted starter entries stay deleted on reinstall.
+- Test F9 from Netflix, select the normal Ubuntu account, and authenticate with its password.
+- Test F12 and the Restart tile with keyboard and G10S arrows/OK: initial selection
+  is Cancel, Escape cancels, and explicit Restart reboots. Save other accounts' work first.
+- Confirm restart works with another logged-in account and respects application inhibitors.
+- Confirm rollback removes the Family Cinema restart polkit rule.
+- Verify the Netflix title-selection links and Bluey channel page on the real providers;
+  channel videos need separate approvals or Parent mode. Do not equate opening a page
+  with enforcement of all linked content.

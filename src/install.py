@@ -34,6 +34,7 @@ ACCOUNTS = Path('/var/lib/AccountsService/users/family-media')
 SERVICE = Path('/etc/systemd/system/family-cinema.service')
 SESSION = Path('/usr/share/xsessions/family-cinema.desktop')
 WRAPPER = Path('/usr/local/bin/family-cinema')
+RESTART_POLICY = Path('/etc/polkit-1/rules.d/50-family-cinema-restart.rules')
 FLEX_URL = 'https://github.com/complexlogic/flex-launcher/releases/download/v2.2/flex-launcher_2.2_amd64.deb'
 # Observed from the upstream v2.2 amd64 release asset on 2026-12-20.
 FLEX_SHA256 = '7cc43838b246bf1fda9f25c39e755794e5f29e2d61dd658710f66114a80f74b5'
@@ -185,7 +186,7 @@ def preflight(rollback=False):
         raise ValueError('Only amd64 is supported.')
     if not Path('/run/systemd/system').is_dir():
         raise ValueError('A booted Ubuntu desktop with systemd is required; containers are not supported.')
-    for path in (APP, CONFIG, POLICY, SERVICE, SESSION, WRAPPER, GDM, ACCOUNTS):
+    for path in (APP, CONFIG, POLICY, SERVICE, SESSION, WRAPPER, GDM, ACCOUNTS, RESTART_POLICY):
         safe_path(path)
     if CONFIG.exists():
         for path in CONFIG.rglob('*'):
@@ -211,7 +212,7 @@ def preflight(rollback=False):
     if not manager.exists() or Path(manager.read_text().strip()).name != 'gdm3' or not GDM.is_file():
         raise ValueError('GDM3 must already be the selected display manager.')
     if not STATE.exists():
-        for path in (APP, CONFIG, POLICY, SERVICE, SESSION, WRAPPER, ACCOUNTS, Path('/home/family-media')):
+        for path in (APP, CONFIG, POLICY, SERVICE, SESSION, WRAPPER, ACCOUNTS, RESTART_POLICY, Path('/home/family-media')):
             if path.exists() or path.is_symlink():
                 raise ValueError(f'Existing unowned Family Cinema path: {path}')
         try:
@@ -233,6 +234,8 @@ def preflight(rollback=False):
                     raise ValueError(f'Existing Chrome policy conflicts with this installer: {path}')
     if STATE.exists():
         state = InstallationState()
+        if RESTART_POLICY.exists() and str(RESTART_POLICY) not in state.value['files']:
+            raise ValueError(f'Existing unowned Family Cinema path: {RESTART_POLICY}')
         for path in state.value['files']:
             state.verify(path)
 
@@ -311,12 +314,30 @@ def write_application(state):
     atomic_write(APP / 'openbox.xml', (SOURCE / 'config/openbox.xml').read_bytes())
     create_icons(APP / 'icons')
     package_extension(SOURCE / 'extension', PRIVATE, APP / 'extension', CONFIG / 'navigation.json')
-    for source, target in (('family-cinema.service', SERVICE), ('family-cinema.desktop', SESSION)):
+    for source, target in (('family-cinema.service', SERVICE), ('family-cinema.desktop', SESSION),
+                           ('50-family-cinema-restart.rules', RESTART_POLICY)):
         target.parent.mkdir(parents=True, exist_ok=True)
         state.write(target, (SOURCE / 'config' / source).read_bytes())
     state.write(WRAPPER, '#!/bin/sh\nexec /usr/bin/python3 -I /opt/family-cinema/core.py "$@"\n', 0o755)
     ACCOUNTS.parent.mkdir(parents=True, exist_ok=True)
     state.write(ACCOUNTS, accounts_configuration(ACCOUNTS.read_bytes() if ACCOUNTS.exists() else b''), 0o600)
+
+
+def import_starter_catalog(store):
+    # Record the migration with its inserts so retries cannot duplicate entries.
+    from common import canonical_url, title_name
+    rows = json.loads((SOURCE / 'config/starter-catalog.json').read_text())
+    entries = [(title_name(row['name']), row['provider'], canonical_url(row['provider'], row['url']))
+               for row in rows]
+    with store.connect() as db:
+        if db.execute("SELECT 1 FROM settings WHERE key='starter_catalog_v1'").fetchone():
+            return
+        existing = {row[0] for row in db.execute('SELECT url FROM titles')}
+        missing = [row for row in entries if row[2] not in existing]
+        if len(existing) + len(missing) > 500:
+            raise ValueError('Starter catalog would exceed the 500-entry limit.')
+        db.executemany('INSERT INTO titles(name, provider, url) VALUES (?, ?, ?)', missing)
+        db.execute("INSERT INTO settings VALUES ('starter_catalog_v1', 'true')")
 
 
 def wait_for_controller():
@@ -386,6 +407,7 @@ def install(args):
         terminate_media_session()
         install_packages(args.with_docker)
         write_application(state)
+        import_starter_catalog(store)
         export_catalog(store)
         write_policy()
         run(['/usr/bin/systemctl', 'daemon-reload'])
@@ -411,7 +433,7 @@ def install(args):
         raise
     print('\nInstalled Family Cinema. Reboot when ready (no reboot was performed).\n'
           'First use: Parent mode → G10S remote help, then sign in to each provider.\n'
-          'F10 / remote Home stops playback and relocks. Ctrl+Alt+F3 opens administrator recovery.\n'
+          'F9: Main account. F10 / remote Home: launcher. F12: Restart confirmation. Ctrl+Alt+F3: recovery.\n'
           'Approved-title playback is disabled until explicitly enabled for supervised testing.\n'
           'Chrome policies and managed remote extensions apply to ALL Chrome users on this PC.\n'
           'Use Firefox in the administrator account. See README.md and docs/acceptance.md.')
@@ -432,7 +454,7 @@ def main(argv=None):
         parser.error('--rollback cannot be combined with installation options.')
     if args.dry_run:
         print('ROLLBACK' if args.rollback else 'INSTALL: Ubuntu 24.04 LTS Desktop / GDM3 / amd64')
-        print('Managed integration:', ', '.join(map(str, (GDM, ACCOUNTS, SERVICE, SESSION, WRAPPER, POLICY))))
+        print('Managed integration:', ', '.join(map(str, (GDM, ACCOUNTS, SERVICE, SESSION, WRAPPER, POLICY, RESTART_POLICY))))
         print('Application:', APP, '| private catalog/backups:', PRIVATE)
         print('Account: family-media; existing administrator passwords remain unchanged.')
         print('GDM autologin:', 'restore original' if args.no_autologin or args.rollback else 'family-media, after successful service start')
@@ -442,6 +464,7 @@ def main(argv=None):
         print('Remapad: force-installed from Chrome Web Store; applies to ALL Chrome profiles.')
         print('G10S: local signed arrow-navigation extension, managed through a local file update URL.')
         print('Parent sessions: 30 minutes. Approved-title playback: disabled by default, experimental opt-in.')
+        print('Controls: F9 Main account; F10 Home; F12 Restart confirmation. Import six starter catalog links once.')
         print('Docker:', 'requested' if args.with_docker else 'unchanged')
         print('No target validation, package installation, service changes, reboot or downloads performed.')
         return

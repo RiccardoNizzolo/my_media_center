@@ -105,7 +105,7 @@ class Gamepad:
 
 
 class Dialog:
-    def __init__(self, message, pin=False):
+    def __init__(self, message, pin=False, confirm=False):
         import tkinter as tk
         self.tk = tk
         self.root = tk.Tk()
@@ -125,7 +125,7 @@ class Dialog:
         self.display.pack(pady=8)
         grid = tk.Frame(frame, bg='#101827')
         grid.pack()
-        keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', 'OK'] if pin else ['Continue']
+        keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', 'OK'] if pin else (['Cancel', 'Restart'] if confirm else ['Continue'])
         for index, key in enumerate(keys):
             button = tk.Button(grid, text=key, font=('DejaVu Sans', 24), width=7, height=2,
                                command=lambda k=key: self.activate(k), takefocus=False,
@@ -155,7 +155,9 @@ class Dialog:
         self.activate(self.buttons[self.index]['text'])
 
     def activate(self, key):
-        if key in ('OK', 'Continue'):
+        if key == 'Cancel':
+            self.cancel()
+        elif key in ('OK', 'Continue', 'Restart'):
             self.result = self.value if self.pin else True
             self.finish()
         elif key == 'Clear':
@@ -225,7 +227,7 @@ def browser(lease, setup=False):
 
 def main(argv=None):
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=('play', 'parent', 'lock', 'refresh', 'switch-user', 'empty'))
+    parser.add_argument('action', choices=('play', 'parent', 'lock', 'refresh', 'switch-user', 'restart', 'empty'))
     parser.add_argument('target', nargs='?')
     args = parser.parse_args(argv)
     import pwd
@@ -236,7 +238,22 @@ def main(argv=None):
         return
     if args.action == 'switch-user':
         request({'op': 'lock'})
-        subprocess.run(['/usr/bin/gdmflexiserver'], check=True)
+        try:
+            subprocess.run(['/usr/bin/gdmflexiserver'], check=True, timeout=15)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ValueError('Could not open the Ubuntu login screen. Press Ctrl+Alt+F3 and sign in with your Ubuntu account.') from exc
+        return
+    if args.action == 'restart':
+        if Dialog('Restart this PC? Save work in other accounts first.', confirm=True).run() is not True:
+            return
+        request({'op': 'lock'})
+        try:
+            subprocess.run(['/usr/bin/busctl', '--system', 'call',
+                            'org.freedesktop.login1', '/org/freedesktop/login1',
+                            'org.freedesktop.login1.Manager', 'Reboot', 'b', 'false'],
+                           check=True, timeout=15)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ValueError('Restart was refused or is blocked by another application. Use Main account to restart from Ubuntu.') from exc
         return
     if args.action == 'refresh':
         request({'op': 'lock'})

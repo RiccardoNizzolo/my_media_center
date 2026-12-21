@@ -75,6 +75,10 @@ def canonical_url(provider, value):
     if provider == 'netflix' and host == 'www.netflix.com':
         if re.fullmatch(r'/watch/[0-9]{5,12}', parsed.path):
             return f'https://www.netflix.com{parsed.path}'
+        if re.fullmatch(r'/browse(?:/genre/[0-9]+)?', parsed.path):
+            ids = parse_qs(parsed.query, keep_blank_values=True).get('jbv', [])
+            if len(ids) == 1 and re.fullmatch(r'[0-9]{5,12}', ids[0]):
+                return 'https://www.netflix.com/browse?' + urlencode({'jbv': ids[0]})
     if provider == 'prime' and host in ('www.primevideo.com', 'www.amazon.it', 'www.amazon.com'):
         pattern = r'/detail/([A-Z0-9]{8,32})' if host == 'www.primevideo.com' else r'/(?:gp/video/detail|dp)/([A-Z0-9]{8,32})'
         match = re.fullmatch(pattern, parsed.path.rstrip('/'))
@@ -82,6 +86,8 @@ def canonical_url(provider, value):
             prefix = '/detail/' if host == 'www.primevideo.com' else '/gp/video/detail/'
             return f'https://{host}{prefix}{match[1]}'
     if provider == 'youtube':
+        if host in ('www.youtube.com', 'youtube.com') and re.fullmatch(r'/@[A-Za-z0-9_.-]{3,30}/videos/?', parsed.path):
+            return 'https://www.youtube.com' + parsed.path.rstrip('/')
         video = None
         if host in ('www.youtube.com', 'youtube.com') and parsed.path == '/watch':
             values = parse_qs(parsed.query).get('v', [])
@@ -91,7 +97,7 @@ def canonical_url(provider, value):
             video = parsed.path[1:]
         if video and re.fullmatch(r'[A-Za-z0-9_-]{11}', video):
             return 'https://www.youtube.com/watch?' + urlencode({'v': video})
-    raise ValueError('Unsupported title URL. Use a Netflix /watch/ID, Prime /detail/ID, or YouTube video URL.')
+    raise ValueError('Unsupported title URL. Use a Netflix /watch/ID or browse?jbv=ID, Prime /detail/ID, or YouTube video/channel videos URL.')
 
 
 def title_name(value):
@@ -294,8 +300,9 @@ LStickX+=:right
         sections.append(f'Entry={label};{icon}/{key}.png;:submenu {label}')
     sections.extend([
         f'Entry=Parent mode;{icon}/parent.png;:submenu Parent mode',
+        f'Entry=Main account (F9);{icon}/user.png;{client} switch-user',
+        f'Entry=Restart (F12);{icon}/restart.png;{client} restart',
         f'Entry=Refresh titles;{icon}/refresh.png;{client} refresh',
-        f'Entry=Switch user;{icon}/user.png;{client} switch-user',
         '\n[Parent mode]',
     ])
     for key, (label, _) in PROVIDERS.items():

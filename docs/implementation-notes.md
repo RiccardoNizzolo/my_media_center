@@ -51,3 +51,18 @@ Observed locally on 2026-12-20: 43 Python checks passed, two Tk/display checks
 skipped; eight Chromium browser-fixture checks passed. Shell syntax, Python/JS
 syntax and installer dry-run passed. ShellCheck and the Ubuntu CI jobs have not
 been observed running in this environment.
+
+## December 21 usability upgrade
+
+Main account (F9) and Restart (F12) are launcher actions and global Openbox keys.
+Reboot uses logind with non-interactive authorization; a tracked polkit rule permits
+only reboot/reboot-multiple-sessions for the active local family-media session.
+It does not grant ignore-inhibit or general administrator privileges. The
+confirmation defaults to Cancel. GDM switching continues to use gdmflexiserver.
+
+The installer imports config/starter-catalog.json once with a transactional migration
+marker. Existing URL entries retain names and IDs; later deletion survives reinstall.
+Netflix browse links retain jbv title IDs rather than assuming episode IDs. YouTube
+channel links allow only the channel page under the existing experimental policy.
+The original specification's empty-catalog and watch-only input descriptions are
+superseded by this upgrade; experimental playback still requires explicit opt-in.

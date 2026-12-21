@@ -12,7 +12,7 @@ def create_icons(directory):
         'netflix': ('NETFLIX', '#B91C1C'), 'prime': ('PRIME', '#0369A1'),
         'youtube': ('YOUTUBE', '#DC2626'), 'parent': ('PARENT', '#4338CA'),
         'refresh': ('REFRESH', '#047857'), 'user': ('ACCOUNT', '#475569'),
-        'back': ('BACK', '#334155'),
+        'back': ('BACK', '#334155'), 'restart': ('RESTART', '#B45309'),
     }
     for key, (label, color) in icons.items():
         image = Image.new('RGB', (320, 320), '#101827')

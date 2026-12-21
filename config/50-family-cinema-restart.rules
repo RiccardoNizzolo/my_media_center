@@ -1,0 +1,9 @@
+// Permit only reboot from the active local media session, including when another
+// account is logged in. Application shutdown inhibitors remain effective.
+polkit.addRule(function(action, subject) {
+    if (subject.user === "family-media" && subject.local && subject.active &&
+        (action.id === "org.freedesktop.login1.reboot" ||
+         action.id === "org.freedesktop.login1.reboot-multiple-sessions")) {
+        return polkit.Result.YES;
+    }
+});

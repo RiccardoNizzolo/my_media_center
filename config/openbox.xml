@@ -3,6 +3,8 @@
   <focus><focusNew>yes</focusNew><followMouse>no</followMouse></focus>
   <desktops><number>1</number><firstdesk>1</firstdesk></desktops>
   <keyboard>
+    <keybind key="F9"><action name="Execute"><command>/usr/bin/python3 -I /opt/family-cinema/client.py switch-user</command></action></keybind>
+    <keybind key="F12"><action name="Execute"><command>/usr/bin/python3 -I /opt/family-cinema/client.py restart</command></action></keybind>
     <keybind key="F10"><action name="Execute"><command>/usr/bin/python3 -I /opt/family-cinema/client.py lock</command></action></keybind>
     <keybind key="A-F4"><action name="Close"/></keybind>
     <keybind key="XF86HomePage"><action name="Execute"><command>/usr/bin/python3 -I /opt/family-cinema/client.py lock</command></action></keybind>

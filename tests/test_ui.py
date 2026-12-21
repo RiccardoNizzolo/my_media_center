@@ -32,3 +32,21 @@ class DialogTests(unittest.TestCase):
         dialog.activate('1')
         dialog.key(SimpleNamespace(keysym='Escape', char=''))
         self.assertIsNone(dialog.result)
+
+    def test_restart_confirmation_defaults_to_cancel(self):
+        from client import Dialog
+        dialog = Dialog('Restart?', confirm=True)
+        self.addCleanup(dialog.root.destroy)
+        self.addCleanup(dialog.pad.close)
+        self.assertEqual(dialog.buttons[dialog.index]['text'], 'Cancel')
+        dialog.select()
+        self.assertIsNone(dialog.result)
+
+    def test_restart_confirmation_accepts_explicit_selection(self):
+        from client import Dialog
+        dialog = Dialog('Restart?', confirm=True)
+        self.addCleanup(dialog.root.destroy)
+        self.addCleanup(dialog.pad.close)
+        dialog.navigate('right')
+        dialog.select()
+        self.assertIs(dialog.result, True)

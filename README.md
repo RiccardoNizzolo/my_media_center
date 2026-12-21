@@ -94,7 +94,8 @@ experiments. This configuration is separate from the G10S adapter.
 | Search keyboard | Arrows + OK choose letters; Search submits; Back/Escape closes. A Back key emitting Backspace deletes a character. Physical typing also works. |
 | Video player | Native site arrow shortcuts; OK toggles play/pause. Use the air mouse for subtitle/audio controls; a keyboard's Tab enables navigation among player controls. |
 | Stop playback and relock | F10 or a remote Home button that emits `XF86HomePage`; a mapped Remapad close-tab action also ends the session. |
-| Administrator desktop | Select Switch user; authenticate with the Ubuntu account password. |
+| Administrator desktop | Press F9 from any screen, or select Main account (F9); choose your account and authenticate with its Ubuntu password. |
+| Restart PC | Press F12 or select Restart (F12). Select Restart in the confirmation; Cancel is selected initially. Save work in other accounts first. |
 | Recovery | Ctrl+Alt+F3, then authenticate with the administrator account. |
 
 **G10S scope:** the bundled adapter supplies browser arrow navigation for Netflix,
@@ -118,6 +119,38 @@ running. Provider cookies normally persist, but crash recovery and reauthenticat
 must be checked. Chrome uses `--password-store=basic` to avoid a desktop-keyring
 unlock prompt in the passwordless session; the private home directory protects the
 profile from other ordinary OS users, not from someone running as `family-media`.
+
+## Upgrade and new controls
+
+Extract the updated `dist/family-cinema-installer.tar.gz` on the Ubuntu PC and run
+`sudo bash install-family-cinema.sh` from its `family-cinema/` directory, using your
+normal administrator account. Reboot after installation to load the new shortcuts.
+The installer preserves your PIN, provider sign-ins and existing catalog.
+
+**F9** opens the Ubuntu account chooser even from Netflix. **F10** returns to the
+launcher. **F12** opens a remote-friendly restart confirmation. The launcher also
+has **Main account (F9)** and **Restart (F12)** tiles. Main-account access still
+requires the Ubuntu password. If GDM cannot switch, use Ctrl+Alt+F3 recovery.
+
+Restart permission is limited to the active local media account and permits
+restarting when other accounts are logged in. Application shutdown inhibitors
+remain effective. Rollback removes the installed permission rule. See the
+[logind authorization reference](https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.login1.html).
+
+The first installation or upgrade with this version imports six entries from
+`config/starter-catalog.json`: Bluey Official Channel, Netflix titles 70278879,
+81104308, 81276049 and 81577604, and Netflix video 81457245. Netflix titles use ID
+labels because their names have not been verified. Reinstallation does not duplicate
+entries or restore starter entries you subsequently delete.
+
+Netflix `browse?jbv=ID` links keep their title-selection semantics; genre and tracking
+parameters are removed. A series ID is not assumed to be a playable episode ID.
+The YouTube entry permits the channel's videos page only; it does not automatically
+permit every `/watch` URL linked from that page. Add individual video URLs for
+experimental restricted playback, or use Parent mode for channel browsing.
+Existing experimental-playback settings are preserved; importing links does not
+turn experimental playback on. These entries are not a guarantee of title/channel
+confinement or successful playback under Chrome URL restrictions.
 
 ## Approved catalog
 

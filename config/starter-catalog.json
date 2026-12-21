@@ -1,0 +1,32 @@
+[
+  {
+    "provider": "youtube",
+    "name": "Bluey Official Channel",
+    "url": "https://www.youtube.com/@BlueyOfficialChannel/videos"
+  },
+  {
+    "provider": "netflix",
+    "name": "Netflix title 70278879",
+    "url": "https://www.netflix.com/browse?jbv=70278879"
+  },
+  {
+    "provider": "netflix",
+    "name": "Netflix title 81104308",
+    "url": "https://www.netflix.com/browse?jbv=81104308"
+  },
+  {
+    "provider": "netflix",
+    "name": "Netflix title 81276049",
+    "url": "https://www.netflix.com/browse?jbv=81276049"
+  },
+  {
+    "provider": "netflix",
+    "name": "Netflix title 81577604",
+    "url": "https://www.netflix.com/browse?jbv=81577604"
+  },
+  {
+    "provider": "netflix",
+    "name": "Netflix video 81457245",
+    "url": "https://www.netflix.com/watch/81457245"
+  }
+]

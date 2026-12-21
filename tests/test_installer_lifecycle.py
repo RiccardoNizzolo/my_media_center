@@ -26,7 +26,7 @@ class InstallerLifecycleTests(unittest.TestCase):
         self.original = b'# Original administrator configuration\n[daemon]\nWaylandEnable=true\n'
         self.paths = {}
         for name in ('APP', 'CONFIG', 'DATABASE', 'POLICY', 'PRIVATE', 'STATE', 'GDM',
-                     'ACCOUNTS', 'SERVICE', 'SESSION', 'WRAPPER'):
+                     'ACCOUNTS', 'SERVICE', 'SESSION', 'WRAPPER', 'RESTART_POLICY'):
             target = self.root / str(getattr(install, name)).lstrip('/')
             self.paths[name] = target
             self.stack.enter_context(patch.object(install, name, target))
@@ -77,19 +77,41 @@ class InstallerLifecycleTests(unittest.TestCase):
         self.stack.enter_context(patch.object(install, 'run', return_value=SimpleNamespace(returncode=0)))
         install.install(self.args)
         self.pin_prompt.assert_called_once()
-        self.assertEqual(len(store.titles()), 1)
+        self.assertEqual(len(store.titles()), 7)
         self.assertTrue(store.get('experimental_netflix'))
         self.assertTrue(store.verify_pin('001234')[0])
         install.rollback()
         self.assertEqual(self.paths['GDM'].read_bytes(), self.original)
         self.assertFalse(self.paths['SERVICE'].exists())
         self.assertFalse(self.paths['SESSION'].exists())
+        self.assertFalse(self.paths['RESTART_POLICY'].exists())
         self.assertFalse(self.paths['POLICY'].exists())
         self.assertFalse((self.paths['CONFIG'] / 'enabled').exists())
         self.assertTrue(self.paths['DATABASE'].exists())
         install.install(self.args)
-        self.assertEqual(len(store.titles()), 1)
+        self.assertEqual(len(store.titles()), 7)
         self.pin_prompt.assert_called_once()
+
+    def test_starter_import_preserves_deleted_entries(self):
+        install.install(self.args)
+        store = Store(self.paths['DATABASE'])
+        self.assertEqual(len(store.titles()), 6)
+        self.assertFalse(store.get('experimental_netflix', False))
+        first = store.titles()[0]
+        store.remove(first['id'])
+        install.import_starter_catalog(store)
+        self.assertEqual(len(store.titles()), 5)
+
+    def test_starter_import_preserves_preexisting_title(self):
+        self.paths['DATABASE'].parent.mkdir(parents=True)
+        store = Store(self.paths['DATABASE'])
+        store.initialize()
+        original_id = store.add('netflix', 'My saved title', 'https://www.netflix.com/watch/81457245')
+        install.import_starter_catalog(store)
+        install.import_starter_catalog(store)
+        self.assertEqual(len(store.titles()), 6)
+        first = store.titles()[0]
+        self.assertEqual((first['id'], first['name']), (original_id, 'My saved title'))
 
     def test_no_autologin_keeps_original_bytes(self):
         self.args.no_autologin = True

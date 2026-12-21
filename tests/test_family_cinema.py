@@ -28,6 +28,10 @@ class StoreFixture:
 class CatalogTests(StoreFixture, unittest.TestCase):
     def test_canonical_urls(self):
         cases = [
+            ('netflix', 'https://www.netflix.com/browse/genre/2243108?bc=34399&jbv=81276049',
+             'https://www.netflix.com/browse?jbv=81276049'),
+            ('youtube', 'https://www.youtube.com/@BlueyOfficialChannel/videos',
+             'https://www.youtube.com/@BlueyOfficialChannel/videos'),
             ('netflix', 'https://www.netflix.com/watch/12345678?tracking=foo#bar',
              'https://www.netflix.com/watch/12345678'),
             ('youtube', 'https://youtu.be/AbC_123-xyz?t=10',
@@ -43,6 +47,9 @@ class CatalogTests(StoreFixture, unittest.TestCase):
 
     def test_reject_unsafe_and_ambiguous_urls(self):
         values = [
+            ('netflix', 'https://www.netflix.com/browse?jbv=81276049&jbv=81577604'),
+            ('netflix', 'https://www.netflix.com/browse'),
+            ('youtube', 'https://www.youtube.com/@BlueyOfficialChannel/videos/other'),
             ('netflix', 'http://www.netflix.com/watch/12345678'),
             ('netflix', 'https://www.netflix.com.evil.example/watch/12345678'),
             ('netflix', 'https://user:pass@www.netflix.com/watch/12345678'),
