@@ -11,7 +11,7 @@ repository's macOS development host; `--dry-run` and the Python tests do.
 **This is a supervised prototype.** Netflix/Prime/YouTube playback and complete
 remote navigation require testing on the target hardware. Chrome URL policies
 cannot guarantee that a streaming website plays only approved titles. Approved-title
-playback is therefore disabled by default; parent mode is available after PIN entry.
+playback opens catalogued URLs directly without a PIN; Parent mode browsing requires the PIN.
 
 ## Install
 
@@ -112,7 +112,7 @@ Parent mode lasts **30 minutes from successful authentication**, regardless of
 activity. Exiting Chrome, pressing F10, switching users, timing out, or restarting
 the controller closes media-user Chrome and restores deny-all URL policy. A client
 that stops renewing its lease is closed after 15 seconds. Approved playback, when
-experimentally enabled, also has a six-hour maximum lease.
+launched from the approved list, has a six-hour maximum lease.
 
 Browser termination is forceful so stuck playback cannot keep a parent session
 running. Provider cookies normally persist, but crash recovery and reauthentication
@@ -138,18 +138,22 @@ remain effective. Rollback removes the installed permission rule. See the
 [logind authorization reference](https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.login1.html).
 
 The first installation or upgrade with this version imports six entries from
-`config/starter-catalog.json`: Bluey Official Channel, Netflix titles 70278879,
-81104308, 81276049 and 81577604, and Netflix video 81457245. Netflix titles use ID
-labels because their names have not been verified. Reinstallation does not duplicate
-entries or restore starter entries you subsequently delete.
+`config/starter-catalog.json`: Bluey Official Channel and these verified Netflix names:
+
+- [Daniel Tiger](https://www.netflix.com/it/title/70278879)
+- [Pimpa](https://www.netflix.com/it/title/81104308)
+- [Pallino e le meraviglie della barriera corallina](https://www.netflix.com/it/title/81276049)
+- [Secrets of Squirrels](https://www.netflix.com/it/title/81577604)
+- [La mamma ghepardo](https://www.netflix.com/it/title/81457245)
+
+Reinstallation replaces the previous generated ID labels with these names, preserves
+custom names and IDs, and does not restore deleted entries.
 
 Netflix `browse?jbv=ID` links keep their title-selection semantics; genre and tracking
 parameters are removed. A series ID is not assumed to be a playable episode ID.
 The YouTube entry permits the channel's videos page only; it does not automatically
 permit every `/watch` URL linked from that page. Add individual video URLs for
-experimental restricted playback, or use Parent mode for channel browsing.
-Existing experimental-playback settings are preserved; importing links does not
-turn experimental playback on. These entries are not a guarantee of title/channel
+direct playback, or use Parent mode for channel browsing. These entries are not a guarantee of title/channel
 confinement or successful playback under Chrome URL restrictions.
 
 ## Approved catalog
@@ -157,10 +161,8 @@ confinement or successful playback under Chrome URL restrictions.
 Select a provider in normal mode to open a scrolling list with provider images
 and large, wrapping title names. Use Up/Down or the D-pad to move, Enter/A to
 select, and Esc/B to return. Images currently identify the provider, not the movie.
-When restricted playback is disabled, selecting a title asks for the parent PIN
-and opens that title in a 30-minute Parent mode session with provider browsing.
-Cancelling the PIN prompt leaves playback closed. Experimental playback settings
-are unchanged.
+Selecting a whitelisted title opens its saved URL immediately, without a parent PIN.
+Parent mode remains a separate PIN-protected action for provider browsing.
 
 
 From the administrator account, use real provider URLs:
@@ -183,24 +185,14 @@ are display data; only validated numeric IDs are put in launch commands.
 
 Catalog changes stop active media playback and relock. Select **Refresh titles**
 on the TV to reload Flex Launcher's menu. A normal reinstall preserves the catalog,
-PIN, provider sessions and experimental-playback settings.
+PIN and provider sessions.
 
-For **supervised feasibility testing only**, an administrator may enable a provider:
-
-```bash
-sudo family-cinema experimental-playback netflix enable \
-  --acknowledge-unverified-title-restrictions
-
-# Disable it again after testing.
-sudo family-cinema experimental-playback netflix disable
-```
-
-Use `prime` or `youtube` for the other providers. Enabling this switch is an
-acknowledgement of an experimental capability, **not evidence of safe enforcement**.
-The controller gives Chrome one title URL exception for the current launch.
-In-page navigation, next episodes, recommendations and autoplay can still defeat
-the intended restriction. A provider with an unresolved bypass must remain
-disabled for unsupervised viewing, as required by the specification.
+Approved-title launch is always available; the previous `experimental-playback`
+opt-in command has been removed. Legacy per-provider experimental flags no longer
+block catalogued titles. The controller gives Chrome the selected URL exception
+for the current launch. This does not establish per-title enforcement inside a
+provider's single-page app: episode transitions and autoplay still need target-device
+validation.
 
 ## Recovery and rollback
 

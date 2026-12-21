@@ -59,14 +59,13 @@ Keep PINs, passwords, cookies and account tokens out of logs/screenshots.
 
 ## Approved-title enforcement — supervised experiments only
 
-Enable only the provider being tested with `experimental-playback`. Add one real
-title, then test direct launch and every alternate path in specification AT-08–AT-10:
+Add one real title and confirm it opens without a PIN, including after upgrading an
+installation with experimental playback disabled. Then test direct launch and every alternate path in specification AT-08–AT-10:
 search, profile changes, next episode, recommendations, autoplay, playlists, redirects,
 new tabs, URL variations and in-page player transitions. Confirm the actual video ID
 that plays rather than relying on the displayed address or hidden tiles.
 
-If any unapproved content is accessible, disable experimental playback for that
-provider. A passing launch demonstration never establishes FR-05. Repeat after any
+If any unapproved content is accessible, stop the session and remove affected entries from the approved catalogue. A passing launch demonstration never establishes FR-05. Repeat after any
 provider, browser, extension or launcher update. OS escape/confinement tests from
 AT-17 remain required before unsupervised restricted use.
 
@@ -88,3 +87,10 @@ Result template:
 - Verify the Netflix title-selection links and Bluey channel page on the real providers;
   channel videos need separate approvals or Parent mode. Do not equate opening a page
   with enforcement of all linked content.
+
+## Readable catalogue upgrade
+
+- Reinstall over the old starter catalogue and verify Netflix numeric labels become
+  the verified names in README. Preserve custom labels and deleted entries.
+- Open a provider list, check wrapping long titles and D-pad scrolling, then select
+  a title. No Parent PIN prompt should appear. Parent mode must still require PIN.

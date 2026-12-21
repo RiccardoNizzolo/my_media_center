@@ -113,6 +113,24 @@ class InstallerLifecycleTests(unittest.TestCase):
         first = store.titles()[0]
         self.assertEqual((first['id'], first['name']), (original_id, 'My saved title'))
 
+    def test_upgrade_repairs_id_labels_preserving_custom_names_and_deletions(self):
+        install.install(self.args)
+        store = Store(self.paths['DATABASE'])
+        rows = store.titles()
+        with store.connect() as db:
+            db.execute('UPDATE titles SET name=? WHERE id=?', ('Netflix title 70278879', rows[1]['id']))
+            db.execute('UPDATE titles SET name=? WHERE id=?', ('Our Pimpa', rows[2]['id']))
+            db.execute('UPDATE titles SET name=? WHERE id=?', ('Netflix video 81457245', rows[5]['id']))
+        store.remove(rows[3]['id'])
+        install.import_starter_catalog(store)
+        install.import_starter_catalog(store)
+        names = {row['id']: row['name'] for row in store.titles()}
+        self.assertEqual(names[rows[1]['id']], 'Daniel Tiger')
+        self.assertEqual(names[rows[2]['id']], 'Our Pimpa')
+        self.assertEqual(names[rows[5]['id']], 'La mamma ghepardo')
+        self.assertNotIn(rows[3]['id'], names)
+        self.assertEqual(len(names), 5)
+
     def test_no_autologin_keeps_original_bytes(self):
         self.args.no_autologin = True
         install.install(self.args)

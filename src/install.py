@@ -330,14 +330,20 @@ def import_starter_catalog(store):
     entries = [(title_name(row['name']), row['provider'], canonical_url(row['provider'], row['url']))
                for row in rows]
     with store.connect() as db:
-        if db.execute("SELECT 1 FROM settings WHERE key='starter_catalog_v1'").fetchone():
-            return
-        existing = {row[0] for row in db.execute('SELECT url FROM titles')}
-        missing = [row for row in entries if row[2] not in existing]
-        if len(existing) + len(missing) > 500:
-            raise ValueError('Starter catalog would exceed the 500-entry limit.')
-        db.executemany('INSERT INTO titles(name, provider, url) VALUES (?, ?, ?)', missing)
-        db.execute("INSERT INTO settings VALUES ('starter_catalog_v1', 'true')")
+        if not db.execute("SELECT 1 FROM settings WHERE key='starter_catalog_v1'").fetchone():
+            existing = {row[0] for row in db.execute('SELECT url FROM titles')}
+            missing = [row for row in entries if row[2] not in existing]
+            if len(existing) + len(missing) > 500:
+                raise ValueError('Starter catalog would exceed the 500-entry limit.')
+            db.executemany('INSERT INTO titles(name, provider, url) VALUES (?, ?, ?)', missing)
+            db.execute("INSERT INTO settings VALUES ('starter_catalog_v1', 'true')")
+        # Repair old generated labels without changing custom names or restoring deletions.
+        for name, provider, url in entries:
+            if provider == 'netflix':
+                identifier = url.rsplit('=', 1)[-1] if '?jbv=' in url else url.rsplit('/', 1)[-1]
+                db.execute('UPDATE titles SET name=? WHERE provider=? AND url=? AND name IN (?, ?)',
+                           (name, provider, url, 'Netflix title ' + identifier,
+                            'Netflix video ' + identifier))
 
 
 def wait_for_controller():
@@ -463,7 +469,7 @@ def main(argv=None):
         print('Chrome: official HTTPS package bootstrap; later updates use Google package configuration.')
         print('Remapad: force-installed from Chrome Web Store; applies to ALL Chrome profiles.')
         print('G10S: local signed arrow-navigation extension, managed through a local file update URL.')
-        print('Parent sessions: 30 minutes. Approved-title playback: disabled by default, experimental opt-in.')
+        print('Parent sessions: 30 minutes. Approved titles: open directly without PIN. Parent browsing requires PIN.')
         print('Controls: F9 Main account; F10 Home; F12 Restart confirmation. Import six starter catalog links once.')
         print('Docker:', 'requested' if args.with_docker else 'unchanged')
         print('No target validation, package installation, service changes, reboot or downloads performed.')

@@ -131,13 +131,7 @@ class Controller:
             title = next((t for t in self.store.titles() if t['id'] == title_id), None)
             if title is None:
                 raise ValueError('Title not found. Refresh the launcher.')
-            if not self.store.get('experimental_' + title['provider'], False):
-                if op == 'open-title':
-                    return {'ok': True, 'requires_parent': True, 'provider': title['provider']}
-                raise ValueError('Approved-title playback is disabled for this provider. '
-                                 'Use Parent mode until an administrator enables experimental playback.')
             url = canonical_url(title['provider'], title['url'])
-            # A URL exception is deliberately labelled experimental, not title entitlement.
             return self.grant(url, [url_filter(url)], False)
         raise ValueError('Unknown operation.')
 
@@ -226,10 +220,6 @@ def main(argv=None):
     add.add_argument('url')
     remove = sub.add_parser('remove')
     remove.add_argument('id', type=int)
-    experimental = sub.add_parser('experimental-playback')
-    experimental.add_argument('provider', choices=PROVIDERS)
-    experimental.add_argument('state', choices=('enable', 'disable'))
-    experimental.add_argument('--acknowledge-unverified-title-restrictions', action='store_true')
     args = parser.parse_args(argv)
     if os.geteuid() != 0:
         parser.error('Run this command with sudo.')
@@ -244,13 +234,10 @@ def main(argv=None):
         print(json.dumps(store.titles(), indent=2))
         return
     if args.command == 'status':
-        print(json.dumps({key: {'experimental_playback': store.get('experimental_' + key, False)}
+        print(json.dumps({key: {'approved_playback': True}
                           for key in PROVIDERS}, indent=2))
         subprocess.run(['/usr/bin/systemctl', '--no-pager', 'status', 'family-cinema.service'], check=False)
         return
-    if args.command == 'experimental-playback' and args.state == 'enable' and not args.acknowledge_unverified_title_restrictions:
-        parser.error('Enabling requires --acknowledge-unverified-title-restrictions. '
-                     'This mode is for supervised testing only.')
     pin = prompt_pin() if args.command == 'pin' else None
     with open('/run/lock/family-cinema-admin.lock', 'a', encoding='utf-8') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -265,8 +252,6 @@ def main(argv=None):
                 store.remove(args.id)
             elif args.command == 'pin':
                 store.set_pin(pin)
-            elif args.command == 'experimental-playback':
-                store.set('experimental_' + args.provider, args.state == 'enable')
             export_catalog(store)
         finally:
             if active:

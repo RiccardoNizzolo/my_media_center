@@ -205,18 +205,15 @@ class ControllerTests(unittest.TestCase):
         self.assertFalse(self.controller.dispatch({'op': 'heartbeat', 'token': 'bad'})['ok'])
         self.assertEqual(deadline, self.controller.heartbeat_deadline)
 
-    def test_approved_playback_is_disabled_by_default(self):
-        with self.assertRaisesRegex(ValueError, 'disabled'):
-            self.controller.dispatch({'op': 'play', 'id': 1})
-        self.assertIsNone(self.controller.token)
-
-    def test_open_title_requests_parent_without_granting_access(self):
-        effects = self.effects.copy()
-        result = self.controller.dispatch({'op': 'open-title', 'id': 1})
-        self.assertTrue(result['requires_parent'])
-        self.assertEqual(result['provider'], 'youtube')
-        self.assertEqual(self.effects, effects)
-        self.assertIsNone(self.controller.token)
+    def test_approved_playback_opens_without_pin_even_with_legacy_disabled_setting(self):
+        self.store.experimental = False
+        self.store.verify_pin = lambda pin: self.fail('Approved playback must not check a PIN')
+        for operation in ('play', 'open-title'):
+            result = self.controller.dispatch({'op': operation, 'id': 1})
+            self.assertFalse(result['parent'])
+            self.assertEqual(result['url'], self.store.titles()[0]['url'])
+            self.assertEqual(result['seconds'], 6 * 60 * 60)
+            self.assertEqual(self.effects[-1][1], ['https://.www.youtube.com/watch?v=AbC_123-xyz'])
 
     def test_parent_title_requires_pin_and_uses_catalog_url(self):
         request = {'op': 'unlock', 'id': 1, 'provider': 'youtube', 'pin': 'wrong'}
@@ -235,7 +232,7 @@ class ControllerTests(unittest.TestCase):
                                           'provider': provider, 'pin': '001234'})
         self.assertIsNone(self.controller.token)
 
-    def test_experimental_playback_uses_validated_database_url(self):
+    def test_playback_uses_validated_database_url(self):
         self.store.experimental = True
         result = self.controller.dispatch({'op': 'play', 'id': 1, 'url': 'https://evil.example'})
         self.assertEqual(result['url'], self.store.titles()[0]['url'])

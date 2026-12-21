@@ -9,8 +9,8 @@ Deliberate changes from that draft:
 
 | Area | Implemented behavior |
 | --- | --- |
-| Restricted playback | Disabled per provider by default. Root CLI can enable supervised experimental playback explicitly. FR-05 remains unestablished. |
-| Locked policy | Deny-all between playback sessions. A currently selected approved URL is allowed only during an experimental playback lease. |
+| Restricted playback | Catalogued URLs open directly without PIN. Parent browsing still requires PIN. FR-05 remains unestablished. |
+| Locked policy | Deny-all between playback sessions. A currently selected approved URL is allowed only during a normal playback lease. |
 | Parent scope | Only the selected provider's domains are opened; remote help and gamepad setup open their respective extension pages and Chrome policy inspection. |
 | Session lifetime | Monotonic 30-minute parent deadline and 15-second heartbeat expiry. Experimental approved playback has a six-hour cap. |
 | IPC | Adds `play` and `heartbeat`. PIN unlock takes a provider; responses include an opaque lease token. Late cleanup cannot close a newer session. |
@@ -61,8 +61,8 @@ It does not grant ignore-inhibit or general administrator privileges. The
 confirmation defaults to Cancel. GDM switching continues to use gdmflexiserver.
 
 The installer imports config/starter-catalog.json once with a transactional migration
-marker. Existing URL entries retain names and IDs; later deletion survives reinstall.
+marker. Existing URL entries retain custom names and IDs; generated Netflix ID labels are repaired from verified names; later deletion survives reinstall.
 Netflix browse links retain jbv title IDs rather than assuming episode IDs. YouTube
-channel links allow only the channel page under the existing experimental policy.
+channel links allow only the channel page under the selected-URL policy.
 The original specification's empty-catalog and watch-only input descriptions are
-superseded by this upgrade; experimental playback still requires explicit opt-in.
+superseded by this upgrade. Approved-title launch now works without experimental opt-in or a PIN, as requested.

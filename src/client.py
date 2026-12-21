@@ -212,7 +212,7 @@ class TitleList(Dialog):
                      if row['provider'] == provider]
         tk.Label(self.root, text=PROVIDERS[provider][0], fg='white', bg='#101827',
                  font=('DejaVu Sans', 30)).pack(pady=16)
-        tk.Label(self.root, text='Select a title • Parent PIN requested when required',
+        tk.Label(self.root, text='Select an approved title to watch',
                  fg='#CBD5E1', bg='#101827', font=('DejaVu Sans', 18)).pack()
         tk.Label(self.root, text='↑ / ↓ or D-pad: move   •   Enter / A: select   •   Esc / B: back',
                  fg='#CBD5E1', bg='#101827', font=('DejaVu Sans', 16)).pack(side='bottom', pady=16)
@@ -283,13 +283,7 @@ class TitleList(Dialog):
 
 
 def title_lease(title_id):
-    lease = request({'op': 'open-title', 'id': title_id})
-    if lease.get('requires_parent'):
-        pin = Dialog('Open this title in Parent mode?\nEnter the parent PIN. Provider browsing is available for 30 minutes.', pin=True).run()
-        if pin is None:
-            return None
-        lease = request({'op': 'unlock', 'provider': lease['provider'], 'id': title_id, 'pin': pin})
-    return lease
+    return request({'op': 'play', 'id': title_id})
 
 
 def browser(lease, setup=False):
