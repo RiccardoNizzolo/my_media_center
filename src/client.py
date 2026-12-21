@@ -198,12 +198,13 @@ class Dialog:
 class TitleList(Dialog):
     """Scrollable catalogue with an image and a permanently visible title per row."""
     def __init__(self, provider=None, rows=None, heading=None,
-                 message='Select an approved title to watch', back=True):
+                 message='Select an approved title to watch', back=True, split_at=None):
         import tkinter as tk
         self.tk = tk
         self.root = tk.Tk()
         self.root.title('Family Cinema')
         self.root.configure(bg='#101827')
+        self.root.geometry(f'{self.root.winfo_screenwidth()}x{self.root.winfo_screenheight()}+0+0')
         self.root.attributes('-fullscreen', True)
         self.result = None
         self.pin = False
@@ -220,17 +221,37 @@ class TitleList(Dialog):
                  fg='#CBD5E1', bg='#101827', font=('DejaVu Sans', 16)).pack(side='bottom', pady=16)
         container = tk.Frame(self.root, bg='#101827')
         container.pack(fill='both', expand=True, padx=40, pady=16)
-        self.canvas = tk.Canvas(container, bg='#101827', highlightthickness=0)
-        scrollbar = tk.Scrollbar(container, command=self.canvas.yview)
-        scrollbar.pack(side='right', fill='y')
-        self.canvas.pack(side='left', fill='both', expand=True)
-        self.canvas.configure(yscrollcommand=scrollbar.set)
-        frame = tk.Frame(self.canvas, bg='#101827')
-        window = self.canvas.create_window((0, 0), window=frame, anchor='nw')
-        frame.bind('<Configure>', lambda event: self.canvas.configure(scrollregion=self.canvas.bbox('all')))
-        self.canvas.bind('<Configure>', lambda event: self.canvas.itemconfigure(window, width=event.width))
+        self.columns = [[], []] if split_at is not None else [[]]
+        self.column_positions = [0] * len(self.columns)
+        self.button_canvases = []
+        frames, canvases = [], []
+        container.rowconfigure(0, weight=1)
+        for column in range(len(self.columns)):
+            container.columnconfigure(column, weight=2 if column == 0 else 1, uniform='lists')
+            panel = tk.Frame(container, bg='#101827')
+            panel.pack_propagate(False)
+            panel.grid(row=0, column=column, sticky='nsew', padx=(0, 16) if column == 0 and split_at is not None else 0)
+            if split_at is not None:
+                tk.Label(panel, text='Titles' if column == 0 else 'Controls', anchor='w',
+                         fg='#CBD5E1', bg='#101827', font=('DejaVu Sans', 20)).pack(fill='x', pady=(0, 8))
+            canvas = tk.Canvas(panel, bg='#101827', highlightthickness=0, width=1)
+            scrollbar = tk.Scrollbar(panel, command=canvas.yview)
+            scrollbar.pack(side='right', fill='y')
+            canvas.pack(side='left', fill='both', expand=True)
+            canvas.configure(yscrollcommand=scrollbar.set)
+            frame = tk.Frame(canvas, bg='#101827')
+            window = canvas.create_window((0, 0), window=frame, anchor='nw')
+            frame.bind('<Configure>', lambda event, c=canvas: c.configure(scrollregion=c.bbox('all')))
+            canvas.bind('<Configure>', lambda event, c=canvas, w=window: c.itemconfigure(w, width=event.width))
+            frames.append(frame)
+            canvases.append(canvas)
+        self.canvas = canvases[0]
         self.images = {}
         for index, row in enumerate(self.rows):
+            column = 1 if split_at is not None and index >= split_at else 0
+            frame = frames[column]
+            self.columns[column].append(index)
+            self.button_canvases.append(canvases[column])
             icon = row.get('icon', row.get('provider', provider)) or 'back'
             if icon not in self.images:
                 try:
@@ -244,11 +265,13 @@ class TitleList(Dialog):
             button.pack(fill='x', pady=6)
             button.bind('<Configure>', lambda event, b=button: b.configure(wraplength=max(100, event.width - 140)))
             self.buttons.append(button)
-        if not self.rows:
-            tk.Label(frame, text='No approved titles yet', fg='white', bg='#101827',
+        if not self.rows or split_at == 0:
+            tk.Label(frames[0], text='No approved titles yet', fg='white', bg='#101827',
                      font=('DejaVu Sans', 24)).pack(pady=30)
         if back:
-            button = tk.Button(frame, text='Back', font=('DejaVu Sans', 24),
+            self.columns[-1].append(len(self.buttons))
+            self.button_canvases.append(canvases[-1])
+            button = tk.Button(frames[-1], text='Back', font=('DejaVu Sans', 24),
                                command=self.cancel, takefocus=False, relief='flat', pady=12)
             button.pack(fill='x', pady=6)
             self.buttons.append(button)
@@ -265,16 +288,26 @@ class TitleList(Dialog):
         self.root.update_idletasks()
         button = self.buttons[self.index]
         top, bottom = button.winfo_y(), button.winfo_y() + button.winfo_height()
-        visible_top = self.canvas.canvasy(0)
-        height = self.canvas.winfo_height()
-        total = max(1, self.canvas.bbox('all')[3])
+        canvas = self.button_canvases[self.index]
+        visible_top = canvas.canvasy(0)
+        height = canvas.winfo_height()
+        total = max(1, canvas.bbox('all')[3])
         if top < visible_top:
-            self.canvas.yview_moveto(top / total)
+            canvas.yview_moveto(top / total)
         elif bottom > visible_top + height:
-            self.canvas.yview_moveto(max(0, bottom - height) / total)
+            canvas.yview_moveto(max(0, bottom - height) / total)
 
     def navigate(self, direction):
-        self.index = (self.index + (-1 if direction in ('up', 'left') else 1)) % len(self.buttons)
+        column = next(i for i, indices in enumerate(self.columns) if self.index in indices)
+        indices = self.columns[column]
+        position = indices.index(self.index)
+        self.column_positions[column] = position
+        if len(self.columns) > 1 and direction in ('left', 'right'):
+            target = 0 if direction == 'left' else 1
+            if self.columns[target]:
+                self.index = self.columns[target][min(self.column_positions[target], len(self.columns[target]) - 1)]
+        else:
+            self.index = indices[(position + (-1 if direction in ('up', 'left') else 1)) % len(indices)]
         self.highlight()
 
     def choose(self, index):
@@ -328,7 +361,10 @@ def parent_menu():
 
 def home():
     while True:
-        selected = TitleList(rows=home_rows(), heading='Family Cinema', back=False).run()
+        rows = home_rows()
+        selected = TitleList(rows=rows, heading='Family Cinema', back=False,
+                             split_at=sum(type(row['id']) is int for row in rows),
+                             message='↑ / ↓: move   •   ← / →: switch between titles and controls').run()
         try:
             if type(selected) is int:
                 main(['play', str(selected)])

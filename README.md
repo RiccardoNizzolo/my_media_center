@@ -88,7 +88,7 @@ experiments. This configuration is separate from the G10S adapter.
 
 | Surface | Controls |
 | --- | --- |
-| Title launcher | Up/down arrows or gamepad D-pad; Enter/A selects; Esc/B goes back. |
+| Title launcher | Left/right switches between titles and controls; Up/down moves within the list. Enter/A selects; Esc/B goes back. |
 | PIN and message screens | Arrows or D-pad/left stick; Enter/A selects; Esc/B cancels. Digits can also be typed directly; select OK to submit. SDL-supported gamepads are detected while the dialog is open. |
 | Provider browsing | G10S arrows move the cyan selection; OK/Enter activates; Back (`Escape`, `BrowserBack` or non-editing `Backspace`) closes a recognized dialog or navigates back. |
 | Search keyboard | Arrows + OK choose letters; Search submits; Back/Escape closes. A Back key emitting Backspace deletes a character. Physical typing also works. |
@@ -176,12 +176,20 @@ YouTube's consent page are allowed for that session. This is a fixed list, not t
 channel's entire or automatically updated catalogue. Other channels still need
 individual video entries or Parent mode.
 
+YouTube watch pages default to a player that fills the Chrome kiosk screen, with
+video proportions preserved and playback controls visible. No extra click is needed.
+Escape/Back or F returns to the page view; F expands it again. Each new video starts
+expanded. This uses full-window player styling rather than a browser fullscreen
+permission prompt.
+
 
 ## Approved catalog
 
 The main screen shows every approved title in one scrolling list, across Netflix,
 Prime Video and YouTube, with provider images and large, wrapping title names.
-Parent mode, Main account, Refresh titles and Restart appear below the titles. Use Up/Down or the D-pad to move, Enter/A to
+Titles occupy the left two-thirds of the home screen. Parent mode, Main account,
+Refresh titles and Restart occupy a separate list on the right. Use Left/Right to
+switch lists, Up/Down or the D-pad to move within a list, and Enter/A to
 select, and Esc/B to return. Images currently identify the provider, not the movie.
 Selecting a whitelisted movie opens playback directly, without a parent PIN.
 For supported series, select an episode from the local list first.

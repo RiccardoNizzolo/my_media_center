@@ -57,14 +57,14 @@ class DialogTests(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get('DISPLAY'), 'Requires X11/Xvfb and python3-tk')
 class TitleListTests(unittest.TestCase):
-    def make_list(self, rows, provider='youtube'):
+    def make_list(self, rows, provider='youtube', **options):
         from client import TitleList
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         directory = Path(temporary.name)
         (directory / 'catalog.json').write_text(json.dumps(rows))
         with patch('client.CONFIG', directory):
-            dialog = TitleList(provider)
+            dialog = TitleList(provider, **options)
         self.addCleanup(dialog.root.destroy)
         self.addCleanup(dialog.pad.close)
         return dialog
@@ -98,3 +98,35 @@ class TitleListTests(unittest.TestCase):
         dialog.navigate('down')
         dialog.select()
         self.assertEqual(dialog.result, 2)
+
+
+    def test_home_columns_keep_two_to_one_width_and_independent_navigation(self):
+        rows = [{'id': i + 1, 'provider': 'youtube', 'name': 'Bluey video'} for i in range(20)]
+        rows += [{'id': 'parent-menu', 'icon': 'parent', 'name': 'Parent mode'},
+                 {'id': 'restart', 'icon': 'restart', 'name': 'Restart'}]
+        dialog = self.make_list(rows, provider=None, back=False, split_at=20)
+        dialog.root.update_idletasks()
+        left, right = dialog.button_canvases[0], dialog.button_canvases[-1]
+        self.assertLess(abs(left.master.winfo_width() - 2 * right.master.winfo_width()), 20)
+        dialog.navigate('down')
+        dialog.navigate('right')
+        self.assertEqual(dialog.index, 20)
+        dialog.navigate('down')
+        dialog.navigate('left')
+        self.assertEqual(dialog.index, 1)
+        for _ in range(18):
+            dialog.navigate('down')
+        self.assertGreater(left.yview()[0], 0)
+        self.assertEqual(right.yview()[0], 0)
+        dialog.navigate('right')
+        self.assertEqual(dialog.index, 21)
+        dialog.select()
+        self.assertEqual(dialog.result, 'restart')
+
+    def test_empty_titles_leave_controls_usable(self):
+        dialog = self.make_list([{'id': 'parent-menu', 'icon': 'parent', 'name': 'Parent mode'}],
+                                provider=None, back=False, split_at=0)
+        dialog.navigate('left')
+        dialog.navigate('down')
+        dialog.select()
+        self.assertEqual(dialog.result, 'parent-menu')

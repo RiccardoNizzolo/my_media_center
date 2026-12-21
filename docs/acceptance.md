@@ -123,3 +123,18 @@ Result template:
   return to the unified home. Verify Parent mode, account switching and restart.
 - Add/remove a title with the administrator CLI, return home and verify the list
   reloads. Confirm an empty catalogue still exposes the system controls.
+
+
+## Two-column home and YouTube fullscreen
+
+- Verify the home screen gives roughly two-thirds of its width to the title list
+  on the left and one-third to the controls on the right at 720p, 1080p and 4K.
+- Up/Down should stay within the current list. Left/Right should switch lists and
+  restore the last selection there. Scrolling titles must not move the controls.
+- An empty catalogue must still allow Parent mode, account switching and restart.
+- Open a Bluey video. Without clicking, the player should fill the kiosk screen
+  without cropping the video. Check play/pause, seeking, captions and volume.
+- Escape or F returns to the page; F expands it again. The fullscreen button can
+  exit the expanded view. A new video defaults to expanded view again.
+- Confirm consent, search and other providers keep their normal layout, typing F
+  in text inputs works, and F10 still returns home.

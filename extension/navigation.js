@@ -191,6 +191,9 @@
   window.addEventListener('keydown', event => {
     // Remapad/provider-generated key events keep their own meaning.
     if (!event.isTrusted || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    // Leave window-filling YouTube controls to the fullscreen adapter, regardless of load order.
+    if (!editable(document.activeElement) && document.documentElement.hasAttribute('data-family-cinema-youtube-fullscreen') &&
+        ['Escape', 'BrowserBack', 'Backspace', 'f', 'F'].includes(event.key)) return;
     let handled = false;
     if (keyboard) handled = keyboard.key(event.key);
     else {

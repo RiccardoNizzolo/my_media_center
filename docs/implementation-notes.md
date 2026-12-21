@@ -81,3 +81,13 @@ Bluey's installed `youtube-catalog.json` maps the approved channel to 10 verifie
 video IDs and readable names. The controller checks channel membership before
 launching a direct watch URL; only that URL and YouTube consent are allowed. There
 is no runtime scraping, whole-channel wildcard or automatic catalogue expansion.
+
+
+Home uses two independently scrolling Tk lists with a 2:1 column ratio and separate
+selection positions. Titles occupy the left column; parent/system actions remain
+in the right column even when the catalogue is empty.
+
+The YouTube-only fullscreen adapter expands the watch-page player to the kiosk
+viewport. It preserves aspect ratio, removes ancestor clipping while active, and
+restores styling on exit or navigation away. It does not depend on transient user
+activation for requestFullscreen and does not change Chrome policies or autoplay.

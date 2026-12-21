@@ -1,0 +1,40 @@
+html[data-family-cinema-youtube-fullscreen],
+html[data-family-cinema-youtube-fullscreen] body {
+  overflow: hidden !important;
+}
+[data-family-cinema-fullscreen-ancestor] {
+  transform: none !important;
+  filter: none !important;
+  perspective: none !important;
+  contain: none !important;
+  overflow: visible !important;
+}
+html[data-family-cinema-youtube-fullscreen] [data-family-cinema-fullscreen-player] {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  z-index: 2147483000 !important;
+  background: black !important;
+  border-radius: 0 !important;
+}
+[data-family-cinema-fullscreen-player] .html5-video-container,
+[data-family-cinema-fullscreen-player] video {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+}
+[data-family-cinema-fullscreen-player] .ytp-chrome-bottom {
+  left: 12px !important;
+  width: calc(100% - 24px) !important;
+  bottom: 0 !important;
+}
+[data-family-cinema-fullscreen-player] .ytp-gradient-bottom {
+  width: 100% !important;
+  bottom: 0 !important;
+}
