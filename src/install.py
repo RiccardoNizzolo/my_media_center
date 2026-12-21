@@ -34,6 +34,7 @@ ACCOUNTS = Path('/var/lib/AccountsService/users/family-media')
 SERVICE = Path('/etc/systemd/system/family-cinema.service')
 SESSION = Path('/usr/share/xsessions/family-cinema.desktop')
 WRAPPER = Path('/usr/local/bin/family-cinema')
+NATIVE_HOST = Path('/etc/opt/chrome/native-messaging-hosts/family_cinema.json')
 RESTART_POLICY = Path('/etc/polkit-1/rules.d/50-family-cinema-restart.rules')
 FLEX_URL = 'https://github.com/complexlogic/flex-launcher/releases/download/v2.2/flex-launcher_2.2_amd64.deb'
 # Observed from the upstream v2.2 amd64 release asset on 2026-12-20.
@@ -186,7 +187,7 @@ def preflight(rollback=False):
         raise ValueError('Only amd64 is supported.')
     if not Path('/run/systemd/system').is_dir():
         raise ValueError('A booted Ubuntu desktop with systemd is required; containers are not supported.')
-    for path in (APP, CONFIG, POLICY, SERVICE, SESSION, WRAPPER, GDM, ACCOUNTS, RESTART_POLICY):
+    for path in (APP, CONFIG, POLICY, SERVICE, SESSION, WRAPPER, GDM, ACCOUNTS, RESTART_POLICY, NATIVE_HOST):
         safe_path(path)
     if CONFIG.exists():
         for path in CONFIG.rglob('*'):
@@ -212,7 +213,7 @@ def preflight(rollback=False):
     if not manager.exists() or Path(manager.read_text().strip()).name != 'gdm3' or not GDM.is_file():
         raise ValueError('GDM3 must already be the selected display manager.')
     if not STATE.exists():
-        for path in (APP, CONFIG, POLICY, SERVICE, SESSION, WRAPPER, ACCOUNTS, RESTART_POLICY, Path('/home/family-media')):
+        for path in (APP, CONFIG, POLICY, SERVICE, SESSION, WRAPPER, ACCOUNTS, RESTART_POLICY, NATIVE_HOST, Path('/home/family-media')):
             if path.exists() or path.is_symlink():
                 raise ValueError(f'Existing unowned Family Cinema path: {path}')
         try:
@@ -234,8 +235,9 @@ def preflight(rollback=False):
                     raise ValueError(f'Existing Chrome policy conflicts with this installer: {path}')
     if STATE.exists():
         state = InstallationState()
-        if RESTART_POLICY.exists() and str(RESTART_POLICY) not in state.value['files']:
-            raise ValueError(f'Existing unowned Family Cinema path: {RESTART_POLICY}')
+        for path in (RESTART_POLICY, NATIVE_HOST):
+            if path.exists() and str(path) not in state.value['files']:
+                raise ValueError(f'Existing unowned Family Cinema path: {path}')
         for path in state.value['files']:
             state.verify(path)
 
@@ -309,12 +311,19 @@ def create_account(state):
 
 def write_application(state):
     APP.mkdir(mode=0o755, parents=True, exist_ok=True)
-    for name in ('common.py', 'core.py', 'client.py', 'session.sh',
+    for name in ('common.py', 'core.py', 'client.py', 'native_host.py', 'session.sh',
                  'netflix-catalog.json', 'youtube-catalog.json'):
         atomic_write(APP / name, (SOURCE / 'src' / name).read_bytes(), 0o755 if name.endswith('.sh') else 0o644)
     atomic_write(APP / 'openbox.xml', (SOURCE / 'config/openbox.xml').read_bytes())
     create_icons(APP / 'icons')
-    package_extension(SOURCE / 'extension', PRIVATE, APP / 'extension', CONFIG / 'navigation.json')
+    navigation = package_extension(SOURCE / 'extension', PRIVATE, APP / 'extension', CONFIG / 'navigation.json')
+    atomic_write(APP / 'native-host', '#!/bin/sh\nexec /usr/bin/python3 -I /opt/family-cinema/native_host.py\n', 0o755)
+    NATIVE_HOST.parent.mkdir(parents=True, exist_ok=True)
+    state.write(NATIVE_HOST, json.dumps({
+        'name': 'family_cinema', 'description': 'Family Cinema parent catalog',
+        'path': str(APP / 'native-host'), 'type': 'stdio',
+        'allowed_origins': [f'chrome-extension://{navigation["id"]}/'],
+    }) + '\n')
     for source, target in (('family-cinema.service', SERVICE), ('family-cinema.desktop', SESSION),
                            ('50-family-cinema-restart.rules', RESTART_POLICY)):
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -461,7 +470,7 @@ def main(argv=None):
         parser.error('--rollback cannot be combined with installation options.')
     if args.dry_run:
         print('ROLLBACK' if args.rollback else 'INSTALL: Ubuntu 24.04 LTS Desktop / GDM3 / amd64')
-        print('Managed integration:', ', '.join(map(str, (GDM, ACCOUNTS, SERVICE, SESSION, WRAPPER, POLICY, RESTART_POLICY))))
+        print('Managed integration:', ', '.join(map(str, (GDM, ACCOUNTS, SERVICE, SESSION, WRAPPER, POLICY, RESTART_POLICY, NATIVE_HOST))))
         print('Application:', APP, '| private catalog/backups:', PRIVATE)
         print('Account: family-media; existing administrator passwords remain unchanged.')
         print('GDM autologin:', 'restore original' if args.no_autologin or args.rollback else 'family-media, after successful service start')
@@ -471,7 +480,7 @@ def main(argv=None):
         print('Remapad: force-installed from Chrome Web Store; applies to ALL Chrome profiles.')
         print('G10S: local signed arrow-navigation extension, managed through a local file update URL.')
         print('Parent sessions: 30 minutes. Approved titles: open directly without PIN. Parent browsing requires PIN.')
-        print('Controls: F9 Main account; F10 Home; F12 Restart confirmation. Import six starter catalog links once.')
+        print('Controls: F7 Approve title in Parent mode; F9 Main account; F10 Home; F12 Restart confirmation. Import six starter catalog links once.')
         print('Docker:', 'requested' if args.with_docker else 'unchanged')
         print('No target validation, package installation, service changes, reboot or downloads performed.')
         return

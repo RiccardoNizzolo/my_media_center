@@ -196,6 +196,27 @@ For supported series, select an episode from the local list first.
 Parent mode remains a separate PIN-protected action for provider browsing.
 
 
+### Manage the whitelist on the TV
+
+Open **Parent mode → Configuration** and enter your PIN to add, rename or remove
+approved titles. While browsing a title/series detail page in Parent mode, press
+**F7** to open Configuration with the current URL and page title filled in. Review
+the name and URL, then select **Add to whitelist**. Up/Down moves between controls;
+Enter activates buttons. Use a keyboard for editing text. **Back to browsing**
+returns to the provider; **F10** returns to the launcher and relocks.
+
+Changes persist immediately and appear the next time you return to the approved
+list. Duplicate URLs and unsupported pages show an error without adding anything.
+Open a specific title before pressing F7; provider home/search pages are not valid
+entries. Netflix title pages are converted to catalog links. Only bundled, verified
+series have episode lists; adding an unknown series does not discover or approve
+all its episodes. Individual watch URLs can still be added explicitly.
+
+Configuration only works during the current PIN-authenticated parent lease. It
+does not extend the 30-minute deadline. Install this updated package on Ubuntu to
+register the local browser bridge; no network service is added. Reinstallation
+preserves existing entries and the PIN.
+
 From the administrator account, use real provider URLs:
 
 ```bash
@@ -214,7 +235,7 @@ specific `/watch/ID`, including separate episode IDs. A Prime series detail URL
 does not imply per-episode approval. The catalog limit is 500 entries. Title names
 are display data; only validated numeric IDs are put in launch commands.
 
-Catalog changes stop active media playback and relock. Select **Refresh titles**
+Administrator CLI catalog changes stop active media playback and relock. Parent Configuration edits keep the current parent session open. Select **Refresh titles**
 on the TV to reload the unified title list. A normal reinstall preserves the catalog,
 PIN and provider sessions.
 

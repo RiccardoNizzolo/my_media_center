@@ -113,6 +113,19 @@ Result template:
 - These are target-device checks; the Python tests verify routing and policy
   generation, not authenticated Netflix playback or DRM.
 
+## Parent whitelist controls
+
+- Install/upgrade, verify native-host registration, then open Parent mode → Configuration.
+- Enter the PIN; add, rename and remove an entry. Check persistence after reboot.
+- In a provider title/series detail tab press F7, review the prefilled name and URL,
+  and save. Back to browsing must restore the provider; F10 must relock.
+- Confirm duplicate, unsupported, empty and over-limit entries show clear errors.
+- Verify F7 and catalog edits fail in restricted playback and after lease expiry.
+- Verify the original parent deadline is unchanged by editing.
+- Verify newly added known Netflix series retain only their verified episode lists.
+- Roll back and confirm the native-host manifest is removed/restored.
+
+
 ## Unified home and Bluey videos
 
 - Log in to Family Cinema: titles from all providers should be visible in the same
@@ -121,7 +134,7 @@ Result template:
   watch URL without PIN. Complete YouTube consent if requested, then check playback.
 - Cancel the video picker: return to the unified home. Exit playback with F10:
   return to the unified home. Verify Parent mode, account switching and restart.
-- Add/remove a title with the administrator CLI, return home and verify the list
+- Add/remove a title in the parent configuration, return home and verify the list
   reloads. Confirm an empty catalogue still exposes the system controls.
 
 

@@ -119,3 +119,84 @@ test('video arrows reach the player, and OK toggles playback without opening a b
   await page.keyboard.press('Enter'); assert.equal(await page.evaluate(() => window.plays), 1);
   assert.equal(await page.locator('[data-family-cinema-focus]').count(), 0);
 });
+
+test('F7 opens parent approval only from a real keypress', async () => {
+  await page.evaluate(() => {
+    window.messages = [];
+    window.chrome = {runtime:{sendMessage(message, callback) { window.messages.push(message); callback({ok:true}); }}};
+  });
+  await page.addScriptTag({path:path.resolve('extension/approve.js')});
+  await page.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', {key:'F7'})));
+  assert.equal(await page.evaluate(() => window.messages.length), 0);
+  await page.keyboard.press('F7');
+  assert.equal(await page.evaluate(() => window.messages[0].op), 'configure-title');
+});
+
+test('configuration pre-fills Netflix series and requires explicit save; catalog names render as text', async () => {
+  const fs = require('node:fs');
+  await page.goto('https://www.netflix.com/browse?url=' + encodeURIComponent('https://www.netflix.com/it/title/70278879') + '&name=Daniel');
+  await page.setContent(fs.readFileSync('extension/configuration.html', 'utf8'));
+  await page.evaluate(() => {
+    window.messages = [];
+    window.chrome = {runtime:{sendNativeMessage(host, message, callback) {
+      window.messages.push(message);
+      callback({ok:true, titles:[{id:1, provider:'netflix', name:'<img src=x onerror=alert(1)>', url:'https://www.netflix.com/watch/12345678'}]});
+    }}};
+  });
+  await page.addScriptTag({path:path.resolve('extension/configuration.js')});
+  assert.equal(await page.locator('#url').inputValue(), 'https://www.netflix.com/browse?jbv=70278879');
+  assert.equal(await page.locator('#titles img').count(), 0);
+  assert.deepEqual(await page.evaluate(() => window.messages.map(m => m.op)), ['catalog-list']);
+  await page.getByRole('button', {name:'Add to whitelist', exact:true}).click();
+  assert.equal(await page.evaluate(() => window.messages[1].op), 'catalog-add');
+  assert.equal(await page.locator('#status').textContent(), 'Added to whitelist. F10 returns to the launcher.');
+});
+
+test('background shortcut checks parent authorization and never forwards content mutations', async () => {
+  await page.evaluate(() => {
+    window.nativeCalls = []; window.opened = []; window.authorized = false;
+    window.chrome = {
+      runtime: {
+        onMessage:{addListener(listener) { window.handler = listener; }},
+        sendNativeMessage(host, message, callback) {
+          window.nativeCalls.push(message);
+          callback({ok:window.authorized, message:'Enter Parent mode with your PIN first.'});
+        },
+        getURL:path => 'chrome-extension://' + 'a'.repeat(32) + '/' + path
+      },
+      tabs:{update(id, properties) { window.opened.push(properties.url); }}
+    };
+  });
+  await page.addScriptTag({path:path.resolve('extension/background.js')});
+  await page.evaluate(() => {
+    const sender = {frameId:0, tab:{id:1}, url:'https://www.netflix.com/browse?jbv=70278879'};
+    window.handler({op:'catalog-remove', id:1}, sender, () => {});
+    window.handler({op:'configure-title'}, sender, result => { window.denied = result; });
+  });
+  assert.equal(await page.evaluate(() => window.nativeCalls.length), 1);
+  assert.equal(await page.evaluate(() => window.opened.length), 0);
+  assert.equal(await page.evaluate(() => window.denied.ok), false);
+  await page.evaluate(() => {
+    window.authorized = true;
+    window.handler({op:'configure-title', name:'Daniel'}, {frameId:0, tab:{id:1}, url:'https://www.netflix.com/browse?jbv=70278879'}, () => {});
+  });
+  assert.match(await page.evaluate(() => window.opened[0]), /configuration.html\?url=/);
+});
+
+test('parent configuration preserves text deletion and uses remote Del to go back', async () => {
+  const fs = require('node:fs');
+  await page.setContent(fs.readFileSync('extension/configuration.html', 'utf8'));
+  await page.evaluate(() => {
+    window.backs = 0;
+    history.back = () => { window.backs++; };
+    window.chrome = {runtime:{sendNativeMessage(host, message, callback) { callback({ok:true, titles:[]}); }}};
+  });
+  await page.addScriptTag({path:path.resolve('extension/configuration.js')});
+  await page.locator('#name').fill('Movie');
+  await page.keyboard.press('Backspace');
+  assert.equal(await page.locator('#name').inputValue(), 'Movi');
+  assert.equal(await page.evaluate(() => window.backs), 0);
+  await page.locator('#back').focus();
+  await page.keyboard.press('Backspace');
+  assert.equal(await page.evaluate(() => window.backs), 1);
+});

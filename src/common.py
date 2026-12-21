@@ -327,6 +327,7 @@ LStickX+=:right
     ])
     for key, (label, _) in PROVIDERS.items():
         sections.append(f'Entry={label};{icon}/{key}.png;{client} parent {key}')
+    sections.append(f'Entry=Configuration;{icon}/parent.png;{client} parent configuration')
     sections.append(f'Entry=G10S remote help;{icon}/parent.png;{client} parent setup')
     sections.append(f'Entry=Gamepad setup;{icon}/parent.png;{client} parent gamepad')
     sections.append(f'Entry=Back;{icon}/back.png;:back')

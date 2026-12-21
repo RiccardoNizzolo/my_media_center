@@ -26,7 +26,7 @@ class InstallerLifecycleTests(unittest.TestCase):
         self.original = b'# Original administrator configuration\n[daemon]\nWaylandEnable=true\n'
         self.paths = {}
         for name in ('APP', 'CONFIG', 'DATABASE', 'POLICY', 'PRIVATE', 'STATE', 'GDM',
-                     'ACCOUNTS', 'SERVICE', 'SESSION', 'WRAPPER', 'RESTART_POLICY'):
+                     'ACCOUNTS', 'SERVICE', 'SESSION', 'WRAPPER', 'RESTART_POLICY', 'NATIVE_HOST'):
             target = self.root / str(getattr(install, name)).lstrip('/')
             self.paths[name] = target
             self.stack.enter_context(patch.object(install, name, target))
@@ -42,7 +42,7 @@ class InstallerLifecycleTests(unittest.TestCase):
         self.stack.enter_context(patch.object(install, 'write_policy',
                                              side_effect=lambda: write_policy(path=self.paths['POLICY'])))
         self.stack.enter_context(patch.object(install, 'create_icons'))
-        self.stack.enter_context(patch.object(install, 'package_extension'))
+        self.stack.enter_context(patch.object(install, 'package_extension', return_value={'id': 'a' * 32}))
         self.pin_prompt = self.stack.enter_context(patch.object(install, 'prompt_pin', return_value='001234'))
         self.stack.enter_context(patch.object(install, 'create_account', side_effect=self.account))
         self.stack.enter_context(patch.object(install, 'emergency_lock',
@@ -85,6 +85,7 @@ class InstallerLifecycleTests(unittest.TestCase):
         self.assertFalse(self.paths['SERVICE'].exists())
         self.assertFalse(self.paths['SESSION'].exists())
         self.assertFalse(self.paths['RESTART_POLICY'].exists())
+        self.assertFalse(self.paths['NATIVE_HOST'].exists())
         self.assertFalse(self.paths['POLICY'].exists())
         self.assertFalse((self.paths['CONFIG'] / 'enabled').exists())
         self.assertTrue(self.paths['DATABASE'].exists())

@@ -28,12 +28,19 @@
         "https://www.youtube.com/*"
       ],
       "js": [
-        "navigation.js"
+        "navigation.js",
+        "approve.js"
       ],
       "css": [
         "navigation.css"
       ],
       "run_at": "document_idle"
     }
-  ]
+  ],
+  "permissions": [
+    "nativeMessaging"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
 }

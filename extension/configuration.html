@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Parent configuration</title><link rel="stylesheet" href="configuration.css"></head>
+<body>
+<h1>Parent configuration</h1>
+<p>Approve titles for the family catalog. Changes are saved immediately.</p>
+<p>F7 on a provider title opens this screen. F10 finishes and locks Parent mode.</p>
+<button id="back">Back to browsing</button>
+<p id="status" role="status" aria-live="polite">Checking parent session…</p>
+<fieldset id="controls" disabled>
+<legend>Add an approved title</legend>
+<form id="add">
+<label>Provider <select id="provider"><option value="netflix">Netflix</option><option value="prime">Prime Video</option><option value="youtube">YouTube</option></select></label>
+<label>Title name <input id="name" maxlength="80" required></label>
+<label>Title URL <input id="url" type="url" maxlength="600" required></label>
+<p>Netflix series use only the bundled verified episodes, where available. Other series links may not play in restricted mode. YouTube channels do not approve all their videos.</p>
+<button type="submit">Add to whitelist</button>
+</form>
+<h2>Approved titles</h2>
+<p>Edit a name and select Rename, or select Remove and confirm.</p>
+<div id="titles"></div>
+</fieldset>
+<script src="configuration.js"></script>
+</body></html>

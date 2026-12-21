@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (CONFIG, HEARTBEAT_SECONDS, MEDIA_USER, PARENT_DOMAINS,
                     PARENT_SECONDS, PROVIDERS, REMAPAD_ID, REMAPAD_OPTIONS,
                     SOCKET, Store, canonical_url, export_catalog, navigation_config, netflix_title,
-                    pin_valid, url_filter, write_policy, youtube_channel)
+                    pin_valid, title_name, url_filter, write_policy, youtube_channel)
 
 
 def kill_browser():
@@ -100,19 +100,46 @@ class Controller:
                 return {'ok': True}
             self.lock()
             return {'ok': True}
+        if op in ('catalog-list', 'catalog-add', 'catalog-remove', 'catalog-rename'):
+            token = request.get('token')
+            if (not self.parent or not self.token or not isinstance(token, str)
+                    or not secrets.compare_digest(token, self.token)):
+                return {'ok': False, 'message': 'Enter Parent mode with your PIN first.'}
+            if op == 'catalog-list':
+                return {'ok': True, 'titles': self.store.titles()}
+            if op == 'catalog-add':
+                if not isinstance(request.get('name'), str):
+                    raise ValueError('Enter a title name.')
+                self.store.add(request.get('provider'), request['name'], request.get('url'))
+            else:
+                title_id = request.get('id')
+                if type(title_id) is not int:
+                    raise ValueError('Expected a numeric title ID.')
+                if op == 'catalog-remove':
+                    self.store.remove(title_id)
+                else:
+                    if not isinstance(request.get('name'), str):
+                        raise ValueError('Enter a title name.')
+                    name = title_name(request['name'])
+                    with self.store.connect() as db:
+                        if not db.execute('UPDATE titles SET name=? WHERE id=?', (name, title_id)).rowcount:
+                            raise ValueError('Title not found.')
+            export_catalog(self.store)
+            return {'ok': True}
         if op == 'unlock':
             provider = request.get('provider')
-            if provider not in (*PROVIDERS, 'setup', 'gamepad'):
+            if provider not in (*PROVIDERS, 'setup', 'gamepad', 'configuration'):
                 raise ValueError('Unknown provider.')
             valid, message = self.store.verify_pin(request.get('pin'))
             if not valid:
                 return {'ok': False, 'message': message}
-            if provider == 'setup':
+            if provider in ('setup', 'configuration'):
                 navigation = navigation_config()
                 if not navigation:
                     raise ValueError('Remote extension is missing. Re-run the installer.')
                 url = f'chrome-extension://{navigation["id"]}'
-                return self.grant(url + '/help.html', [url, 'chrome://policy'], True)
+                page = '/configuration.html' if provider == 'configuration' else '/help.html'
+                return self.grant(url + page, [url, 'chrome://policy'], True)
             if provider == 'gamepad':
                 return self.grant(REMAPAD_OPTIONS,
                                   [f'chrome-extension://{REMAPAD_ID}', 'chrome://policy'], True)
@@ -124,7 +151,11 @@ class Controller:
                 if title is None:
                     raise ValueError('Title not found. Refresh the launcher.')
                 url = canonical_url(provider, title['url'])
-            return self.grant(url, PARENT_DOMAINS[provider], True)
+            navigation = navigation_config()
+            allow = list(PARENT_DOMAINS[provider])
+            if navigation:
+                allow.append(f'chrome-extension://{navigation["id"]}')
+            return self.grant(url, allow, True)
         if op in ('play', 'open-title'):
             title_id = request.get('id')
             if type(title_id) is not int:

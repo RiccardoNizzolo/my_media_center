@@ -72,6 +72,26 @@ channel links allow only the channel page under the selected-URL policy.
 The original specification's empty-catalog and watch-only input descriptions are
 superseded by this upgrade. Approved-title launch now works without experimental opt-in or a PIN, as requested.
 
+## Parent catalog configuration
+
+Parent mode now grants catalog add/rename/remove operations through the same
+peer-checked controller socket. Every operation requires the active parent lease
+token and checks expiry first; playback leases cannot edit. The client passes the
+lease to its Chrome process environment, and the unprivileged native host forwards
+only catalog operations. No PIN is passed to Chrome. This retains the existing
+limitation that code running as the media OS account is not a security boundary.
+
+F7 opens an extension-owned confirmation page for the current tab. Provider content
+cannot invoke mutation messages through the background worker. URL canonicalization,
+name validation, duplicate handling and the 500-entry limit remain controller-side.
+Catalog exports update immediately without broadening the current URL policy.
+The installer tracks the native-host manifest for upgrade/rollback and restricts
+its allowed origin to the packaged extension ID. The original specification's
+root-CLI-only catalog management requirement is superseded by this change.
+
+Native protocol: https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging
+
+
 The graphical session now starts `client.py home` instead of Flex Launcher. Its
 single scrolling list contains every catalogue row plus parent/system controls;
 provider menus remain only inside Parent mode. The compatibility Flex menu points

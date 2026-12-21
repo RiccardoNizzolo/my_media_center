@@ -133,3 +133,12 @@ class UnifiedHomeTests(unittest.TestCase):
         main.assert_called_once_with(['play', '42'])
         self.assertEqual(rows.call_count, 2)
         self.assertFalse(titles.call_args.kwargs['back'])
+
+    @patch('client.main')
+    @patch('client.TitleList')
+    def test_parent_configuration_is_reachable_from_unified_home_menu(self, titles, main):
+        titles.return_value.run.return_value = 'configuration'
+        client.parent_menu()
+        rows = titles.call_args.kwargs['rows']
+        self.assertIn('configuration', [row['id'] for row in rows])
+        main.assert_called_once_with(['parent', 'configuration'])

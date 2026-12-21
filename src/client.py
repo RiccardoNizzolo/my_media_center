@@ -20,11 +20,11 @@ def request(value):
     with socket.socket(socket.AF_UNIX) as connection:
         connection.settimeout(4)
         connection.connect(str(SOCKET))
-        connection.sendall(json.dumps(value).encode() + b'\n')
+        connection.sendall(json.dumps(value, ensure_ascii=False).encode() + b'\n')
         data = b''
         while b'\n' not in data:
-            part = connection.recv(4096 - len(data))
-            if not part or len(data) + len(part) >= 4096:
+            part = connection.recv(524288 - len(data))
+            if not part or len(data) + len(part) >= 524288:
                 raise RuntimeError('Invalid controller response.')
             data += part
     result = json.loads(data.split(b'\n', 1)[0])
@@ -351,6 +351,7 @@ def home_rows():
 def parent_menu():
     rows = [{'id': key, 'name': label, 'provider': key} for key, (label, _) in PROVIDERS.items()]
     rows += [
+        {'id': 'configuration', 'name': 'Configuration', 'icon': 'parent'},
         {'id': 'setup', 'name': 'G10S remote help', 'icon': 'parent'},
         {'id': 'gamepad', 'name': 'Gamepad setup', 'icon': 'parent'},
     ]
@@ -387,7 +388,8 @@ def browser(lease, setup=False):
                    '--password-store=basic', '--ozone-platform=x11']
         command += ['--start-maximized'] if setup else ['--kiosk']
         process = subprocess.Popen(command + [lease['url']], stdout=subprocess.DEVNULL,
-                                   stderr=subprocess.DEVNULL)
+                                   stderr=subprocess.DEVNULL,
+                                   env={**os.environ, 'FAMILY_CINEMA_TOKEN': lease['token']})
         while process.poll() is None:
             time.sleep(0.5)
             request({'op': 'heartbeat', 'token': lease['token']})
