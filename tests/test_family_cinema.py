@@ -239,6 +239,75 @@ class ControllerTests(unittest.TestCase):
         self.assertFalse(result['parent'])
         self.assertEqual(self.effects[-1][1], ['https://.www.youtube.com/watch?v=AbC_123-xyz'])
 
+    def netflix_series(self):
+        self.store.titles = lambda: [{'id': 42, 'name': 'Daniel Tiger', 'provider': 'netflix',
+                                     'url': 'https://www.netflix.com/browse?jbv=70278879'}]
+        self.store.verify_pin = lambda pin: self.fail('Series playback must not check a PIN')
+
+    def test_series_selection_returns_episode_list_without_browser_lease(self):
+        self.netflix_series()
+        effects = self.effects.copy()
+        result = self.controller.dispatch({'op': 'play', 'id': 42})
+        self.assertEqual(result['episodes'][0]['id'], 70276828)
+        self.assertIn('Daniel', result['episodes'][0]['name'])
+        self.assertIn('First 10', result['coverage'])
+        self.assertEqual(self.effects, effects)
+        self.assertIsNone(self.controller.token)
+        self.assertLess(len(json.dumps(result).encode()) + 1, 4096)
+
+    def test_series_episode_launches_directly_with_only_verified_episode_rules(self):
+        self.netflix_series()
+        result = self.controller.dispatch({'op': 'play', 'id': 42, 'episode_id': 70276828,
+                                           'url': 'https://www.netflix.com/watch/99999999'})
+        self.assertEqual(result['url'], 'https://www.netflix.com/watch/70276828')
+        self.assertFalse(result['parent'])
+        self.assertEqual(result['seconds'], 6 * 60 * 60)
+        allow = self.effects[-1][1]
+        self.assertEqual(len(allow), 10)
+        self.assertIn('https://.www.netflix.com/watch/70276829', allow)
+        self.assertNotIn('https://.www.netflix.com/watch/99999999', allow)
+        self.assertTrue(all(rule.startswith('https://.www.netflix.com/watch/') for rule in allow))
+
+    def test_pimpa_has_its_own_episode_list(self):
+        self.store.titles = lambda: [{'id': 42, 'name': 'Pimpa', 'provider': 'netflix',
+                                     'url': 'https://www.netflix.com/browse?jbv=81104308'}]
+        result = self.controller.dispatch({'op': 'play', 'id': 42})
+        self.assertEqual(result['episodes'][0]['id'], 81104310)
+        self.assertEqual(len(result['episodes']), 10)
+        self.assertLess(len(json.dumps(result).encode()) + 1, 4096)
+        lease = self.controller.dispatch({'op': 'play', 'id': 42, 'episode_id': 81104310})
+        self.assertEqual(lease['url'], 'https://www.netflix.com/watch/81104310')
+        self.assertNotIn('https://.www.netflix.com/watch/70276828', self.effects[-1][1])
+
+    def test_episode_must_belong_to_selected_approved_series(self):
+        self.netflix_series()
+        for episode_id in (81104310, 99999999, True, '70276828'):
+            with self.subTest(episode_id=episode_id), self.assertRaises(ValueError):
+                self.controller.dispatch({'op': 'play', 'id': 42, 'episode_id': episode_id})
+        self.store.titles = lambda: []
+        with self.assertRaises(ValueError):
+            self.controller.dispatch({'op': 'play', 'id': 42, 'episode_id': 70276828})
+        self.assertIsNone(self.controller.token)
+
+    def test_movie_browse_links_launch_verified_movie_id(self):
+        for identifier in ('81276049', '81577604'):
+            with self.subTest(identifier=identifier):
+                self.store.titles = lambda: [{'id': 1, 'provider': 'netflix',
+                                             'url': f'https://www.netflix.com/browse?jbv={identifier}'}]
+                result = self.controller.dispatch({'op': 'play', 'id': 1})
+                self.assertEqual(result['url'], f'https://www.netflix.com/watch/{identifier}')
+                self.assertEqual(self.effects[-1][1], [f'https://.www.netflix.com/watch/{identifier}'])
+                self.assertFalse(result['parent'])
+
+    def test_explicit_movie_watch_link_is_unchanged(self):
+        self.store.titles = lambda: [{'id': 1, 'provider': 'netflix',
+                                     'url': 'https://www.netflix.com/watch/81457245'}]
+        result = self.controller.dispatch({'op': 'play', 'id': 1})
+        self.assertEqual(result['url'], 'https://www.netflix.com/watch/81457245')
+        self.assertEqual(self.effects[-1][1], ['https://.www.netflix.com/watch/81457245'])
+        with self.assertRaises(ValueError):
+            self.controller.dispatch({'op': 'play', 'id': 1, 'episode_id': 70276828})
+
     def test_unknown_title_and_operation_rejected(self):
         for request in ({'op': 'play', 'id': True}, {'op': 'play', 'id': 99}, {'op': 'shell'}, []):
             with self.subTest(request=request), self.assertRaises(ValueError):

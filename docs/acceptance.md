@@ -94,3 +94,17 @@ Result template:
   the verified names in README. Preserve custom labels and deleted entries.
 - Open a provider list, check wrapping long titles and D-pad scrolling, then select
   a title. No Parent PIN prompt should appear. Parent mode must still require PIN.
+
+## Netflix series playback
+
+- With Netflix already signed in, select Daniel Tiger, then episode 1. Confirm
+  the local episode picker appears and Netflix opens `/watch/70276828` without PIN.
+- Repeat with Pimpa episode 1 (`/watch/81104310`). Each list explicitly covers only
+  the first 10 episodes currently verified from the public Netflix metadata.
+- Check the next episode within the same list. Unlisted episodes and unrelated
+  series must not be added to the Chrome allowlist.
+- Check La mamma ghepardo still opens `/watch/81457245`, and Pallino and Secrets of
+  Squirrels now open `/watch/81276049` and `/watch/81577604` respectively.
+- Cancel the local episode picker: no browser or parent session should start.
+- These are target-device checks; the Python tests verify routing and policy
+  generation, not authenticated Netflix playback or DRM.

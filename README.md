@@ -149,8 +149,18 @@ The first installation or upgrade with this version imports six entries from
 Reinstallation replaces the previous generated ID labels with these names, preserves
 custom names and IDs, and does not restore deleted entries.
 
-Netflix `browse?jbv=ID` links keep their title-selection semantics; genre and tracking
-parameters are removed. A series ID is not assumed to be a playable episode ID.
+Netflix `browse?jbv=ID` links identify catalogue titles; genre and tracking
+parameters are removed. Daniel Tiger and Pimpa now open a local episode list:
+selecting an episode launches its verified `/watch/EPISODE_ID` URL without a PIN.
+This avoids sending the browser through the blocked Netflix browse page. Each list
+currently covers the first 10 episodes exposed by Netflix's public title metadata,
+not every season. These relationships and their source URLs are bundled in
+`src/netflix-catalog.json`; the installer updates this root-owned file on upgrades.
+The session permits only the verified episode URLs for the selected series, including
+next-episode navigation within that list. Other episodes must be added explicitly.
+A series ID is never assumed to be a playable episode ID. The two verified movies
+Pallino and Secrets of Squirrels open their direct `/watch/ID` links. Unknown browse
+links retain their original behavior and may still be blocked after a redirect.
 The YouTube entry permits the channel's videos page only; it does not automatically
 permit every `/watch` URL linked from that page. Add individual video URLs for
 direct playback, or use Parent mode for channel browsing. These entries are not a guarantee of title/channel
@@ -161,7 +171,8 @@ confinement or successful playback under Chrome URL restrictions.
 Select a provider in normal mode to open a scrolling list with provider images
 and large, wrapping title names. Use Up/Down or the D-pad to move, Enter/A to
 select, and Esc/B to return. Images currently identify the provider, not the movie.
-Selecting a whitelisted title opens its saved URL immediately, without a parent PIN.
+Selecting a whitelisted movie opens playback directly, without a parent PIN.
+For supported series, select an episode from the local list first.
 Parent mode remains a separate PIN-protected action for provider browsing.
 
 

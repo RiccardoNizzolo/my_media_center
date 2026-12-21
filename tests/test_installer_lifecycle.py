@@ -94,6 +94,8 @@ class InstallerLifecycleTests(unittest.TestCase):
 
     def test_starter_import_preserves_deleted_entries(self):
         install.install(self.args)
+        self.assertEqual((self.paths['APP'] / 'netflix-catalog.json').read_bytes(),
+                         (install.SOURCE / 'src/netflix-catalog.json').read_bytes())
         store = Store(self.paths['DATABASE'])
         self.assertEqual(len(store.titles()), 6)
         self.assertFalse(store.get('experimental_netflix', False))

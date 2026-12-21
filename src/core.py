@@ -19,7 +19,8 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (CONFIG, HEARTBEAT_SECONDS, MEDIA_USER, PARENT_DOMAINS,
                     PARENT_SECONDS, PROVIDERS, REMAPAD_ID, REMAPAD_OPTIONS,
-                    SOCKET, Store, canonical_url, export_catalog, navigation_config, pin_valid, url_filter, write_policy)
+                    SOCKET, Store, canonical_url, export_catalog, navigation_config, netflix_title,
+                    pin_valid, url_filter, write_policy)
 
 
 def kill_browser():
@@ -132,6 +133,24 @@ class Controller:
             if title is None:
                 raise ValueError('Title not found. Refresh the launcher.')
             url = canonical_url(title['provider'], title['url'])
+            metadata = netflix_title(url) if title['provider'] == 'netflix' else None
+            if metadata and metadata['kind'] == 'series':
+                episodes = metadata['episodes']
+                if 'episode_id' not in request:
+                    return {'ok': True, 'name': title['name'], 'episodes': episodes,
+                            'coverage': metadata['coverage']}
+                episode_id = request['episode_id']
+                if type(episode_id) is not int or not any(e['id'] == episode_id for e in episodes):
+                    raise ValueError('That episode does not belong to this approved series list.')
+                url = canonical_url('netflix', f'https://www.netflix.com/watch/{episode_id}')
+                # Permit next-episode navigation only among the verified episodes of this show.
+                allow = [url_filter(canonical_url('netflix', f'https://www.netflix.com/watch/{e["id"]}'))
+                         for e in episodes]
+                return self.grant(url, allow, False)
+            if 'episode_id' in request:
+                raise ValueError('This title has no approved episode list.')
+            if metadata:
+                url = metadata['url']
             return self.grant(url, [url_filter(url)], False)
         raise ValueError('Unknown operation.')
 

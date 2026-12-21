@@ -62,7 +62,12 @@ confirmation defaults to Cancel. GDM switching continues to use gdmflexiserver.
 
 The installer imports config/starter-catalog.json once with a transactional migration
 marker. Existing URL entries retain custom names and IDs; generated Netflix ID labels are repaired from verified names; later deletion survives reinstall.
-Netflix browse links retain jbv title IDs rather than assuming episode IDs. YouTube
+Netflix browse links retain jbv catalogue IDs. Known series use a local picker
+backed by `src/netflix-catalog.json`; the controller validates the selected episode
+against that series before granting its direct watch URL and the verified sibling
+episode URLs. The data currently covers 10 publicly listed episodes each for Daniel
+Tiger and Pimpa. Known movies use their direct watch URLs. No general Netflix browse
+or watch wildcard is granted. YouTube
 channel links allow only the channel page under the selected-URL policy.
 The original specification's empty-catalog and watch-only input descriptions are
 superseded by this upgrade. Approved-title launch now works without experimental opt-in or a PIN, as requested.

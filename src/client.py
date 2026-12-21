@@ -197,7 +197,7 @@ class Dialog:
 
 class TitleList(Dialog):
     """Scrollable catalogue with an image and a permanently visible title per row."""
-    def __init__(self, provider):
+    def __init__(self, provider, rows=None, heading=None, message='Select an approved title to watch'):
         import tkinter as tk
         self.tk = tk
         self.root = tk.Tk()
@@ -208,11 +208,11 @@ class TitleList(Dialog):
         self.pin = False
         self.index = 0
         self.buttons = []
-        self.rows = [row for row in json.loads((CONFIG / 'catalog.json').read_text())
-                     if row['provider'] == provider]
-        tk.Label(self.root, text=PROVIDERS[provider][0], fg='white', bg='#101827',
+        self.rows = rows if rows is not None else [
+            row for row in json.loads((CONFIG / 'catalog.json').read_text()) if row['provider'] == provider]
+        tk.Label(self.root, text=heading or PROVIDERS[provider][0], fg='white', bg='#101827',
                  font=('DejaVu Sans', 30)).pack(pady=16)
-        tk.Label(self.root, text='Select an approved title to watch',
+        tk.Label(self.root, text=message,
                  fg='#CBD5E1', bg='#101827', font=('DejaVu Sans', 18)).pack()
         tk.Label(self.root, text='↑ / ↓ or D-pad: move   •   Enter / A: select   •   Esc / B: back',
                  fg='#CBD5E1', bg='#101827', font=('DejaVu Sans', 16)).pack(side='bottom', pady=16)
@@ -283,7 +283,14 @@ class TitleList(Dialog):
 
 
 def title_lease(title_id):
-    return request({'op': 'play', 'id': title_id})
+    result = request({'op': 'play', 'id': title_id})
+    if 'episodes' in result:
+        episode_id = TitleList('netflix', rows=result['episodes'], heading=result['name'],
+                               message=result['coverage']).run()
+        if episode_id is None:
+            return None
+        return request({'op': 'play', 'id': title_id, 'episode_id': episode_id})
+    return result
 
 
 def browser(lease, setup=False):

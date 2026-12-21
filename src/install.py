@@ -309,7 +309,7 @@ def create_account(state):
 
 def write_application(state):
     APP.mkdir(mode=0o755, parents=True, exist_ok=True)
-    for name in ('common.py', 'core.py', 'client.py', 'session.sh'):
+    for name in ('common.py', 'core.py', 'client.py', 'session.sh', 'netflix-catalog.json'):
         atomic_write(APP / name, (SOURCE / 'src' / name).read_bytes(), 0o755 if name.endswith('.sh') else 0o644)
     atomic_write(APP / 'openbox.xml', (SOURCE / 'config/openbox.xml').read_bytes())
     create_icons(APP / 'icons')

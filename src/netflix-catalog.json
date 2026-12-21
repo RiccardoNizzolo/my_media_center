@@ -1,0 +1,108 @@
+{
+  "70278879": {
+    "name": "Daniel Tiger",
+    "kind": "series",
+    "source": "https://www.netflix.com/it/title/70278879",
+    "coverage": "First 10 episodes listed on Netflix’s public page",
+    "episodes": [
+      {
+        "id": 70276828,
+        "name": "1. Daniel scopre la scuola / Daniel va dal dottore"
+      },
+      {
+        "id": 70276829,
+        "name": "2. Il babysitter di Daniel / Daniel va a scuola"
+      },
+      {
+        "id": 70276830,
+        "name": "3. Daniel si arrabbia / Caterina si arrabbia"
+      },
+      {
+        "id": 70276831,
+        "name": "4. Il principe Mercoledì trova un modo per giocare / Come giocare in una giornata al contrario"
+      },
+      {
+        "id": 70276832,
+        "name": "5. Daniel ed Elaina giocano al razzo spaziale / Daniel gioca nel castello"
+      },
+      {
+        "id": 70276833,
+        "name": "6. Gli amici si aiutano a vicenda / Daniel aiuta Gu a raccontare una storia"
+      },
+      {
+        "id": 70276834,
+        "name": "7. Qualcosa di speciale per il papà / Ti voglio bene, mamma"
+      },
+      {
+        "id": 70276835,
+        "name": "8. Una gita al giardino incantato / Una gita alla fabbrica di pastelli"
+      },
+      {
+        "id": 70276836,
+        "name": "9. Daniel condivide la sua tigrantastica automobilina / Caterina condivide il suo tutù"
+      },
+      {
+        "id": 70276837,
+        "name": "10. Il principe Mercoledì va al bagno / Daniel va al bagno"
+      }
+    ]
+  },
+  "81104308": {
+    "name": "Pimpa",
+    "kind": "series",
+    "source": "https://www.netflix.com/it/title/81104308",
+    "coverage": "First 10 episodes listed on Netflix’s public page",
+    "episodes": [
+      {
+        "id": 81104310,
+        "name": "1. L'orsacchiotto Gigetto"
+      },
+      {
+        "id": 81104311,
+        "name": "2. Il pinguino Nino"
+      },
+      {
+        "id": 81104312,
+        "name": "3. La gita in Egitto"
+      },
+      {
+        "id": 81104313,
+        "name": "4. Il pesce pilota"
+      },
+      {
+        "id": 81104314,
+        "name": "5. Il cangurino Jack"
+      },
+      {
+        "id": 81104315,
+        "name": "6. La puzzola Sofia"
+      },
+      {
+        "id": 81104316,
+        "name": "7. La poltrona magra"
+      },
+      {
+        "id": 81104317,
+        "name": "8. La pianta carnivora"
+      },
+      {
+        "id": 81104318,
+        "name": "9. La cinghialina Zoe"
+      },
+      {
+        "id": 81104319,
+        "name": "10. Il granchio Giorgino"
+      }
+    ]
+  },
+  "81276049": {
+    "name": "Pallino e le meraviglie della barriera corallina",
+    "kind": "movie",
+    "source": "https://www.netflix.com/it/title/81276049"
+  },
+  "81577604": {
+    "name": "Secrets of Squirrels",
+    "kind": "movie",
+    "source": "https://www.netflix.com/it/title/81577604"
+  }
+}

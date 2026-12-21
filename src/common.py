@@ -114,6 +114,19 @@ def url_filter(url):
     return result + ('?' + parsed.query if parsed.query else '')
 
 
+def netflix_title(url):
+    """Look up verified title/episode relationships in the installed, root-owned data."""
+    parsed = urlsplit(canonical_url('netflix', url))
+    if parsed.path != '/browse':
+        return None  # Explicit episode/movie links keep their original meaning.
+    identifier = parse_qs(parsed.query)['jbv'][0]
+    catalog = json.loads(Path(__file__).with_name('netflix-catalog.json').read_text())
+    metadata = catalog.get(identifier)
+    if metadata and metadata['kind'] == 'movie':
+        return dict(metadata, url=f'https://www.netflix.com/watch/{identifier}')
+    return metadata
+
+
 def pin_valid(pin):
     return isinstance(pin, str) and re.fullmatch(r'[0-9]{6,8}', pin) is not None
 

@@ -55,6 +55,28 @@ class SessionActionTests(unittest.TestCase):
 
 
 class TitlePlaybackTests(unittest.TestCase):
+    @patch('client.TitleList')
+    @patch('client.Dialog')
+    @patch('client.request')
+    def test_series_selection_uses_episode_id_without_pin(self, request, dialog, titles):
+        episodes = [{'id': 70276828, 'name': '1. Daniel scopre la scuola'}]
+        request.side_effect = [{'episodes': episodes, 'name': 'Daniel Tiger', 'coverage': 'First 10 episodes'},
+                               {'token': 'lease', 'parent': False}]
+        titles.return_value.run.return_value = 70276828
+        self.assertEqual(client.title_lease(42), {'token': 'lease', 'parent': False})
+        titles.assert_called_once_with('netflix', rows=episodes, heading='Daniel Tiger',
+                                       message='First 10 episodes')
+        self.assertEqual(request.call_args.args[0], {'op': 'play', 'id': 42, 'episode_id': 70276828})
+        dialog.assert_not_called()
+
+    @patch('client.TitleList')
+    @patch('client.request')
+    def test_leaving_episode_list_does_not_start_playback(self, request, titles):
+        request.return_value = {'episodes': [], 'name': 'Daniel Tiger', 'coverage': 'First 10 episodes'}
+        titles.return_value.run.return_value = None
+        self.assertIsNone(client.title_lease(42))
+        request.assert_called_once_with({'op': 'play', 'id': 42})
+
     @patch('client.request', return_value={'token': 'lease', 'parent': False})
     @patch('client.Dialog')
     def test_approved_playback_needs_no_parent_prompt(self, dialog, request):
