@@ -59,7 +59,16 @@ def safe_path(path):
             raise ValueError(f'Refusing symlink: {candidate}')
         if candidate.exists():
             info = candidate.stat()
-            if info.st_uid != 0 or info.st_mode & 0o022:
+            # AccountsService can ship with a root:root 0775 parent directory.
+            # Accept that specific system directory without changing its mode;
+            # installer files and all other ancestors retain the strict check.
+            accounts_parent = (
+                candidate == Path('/var/lib/AccountsService')
+                and info.st_uid == info.st_gid == 0
+                and stat.S_ISDIR(info.st_mode)
+                and stat.S_IMODE(info.st_mode) == 0o775
+            )
+            if info.st_uid != 0 or (info.st_mode & 0o022 and not accounts_parent):
                 raise ValueError(f'Path is not root-owned and protected: {candidate}')
 
 
