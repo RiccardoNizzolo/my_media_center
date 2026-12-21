@@ -154,6 +154,15 @@ confinement or successful playback under Chrome URL restrictions.
 
 ## Approved catalog
 
+Select a provider in normal mode to open a scrolling list with provider images
+and large, wrapping title names. Use Up/Down or the D-pad to move, Enter/A to
+select, and Esc/B to return. Images currently identify the provider, not the movie.
+When restricted playback is disabled, selecting a title asks for the parent PIN
+and opens that title in a 30-minute Parent mode session with provider browsing.
+Cancelling the PIN prompt leaves playback closed. Experimental playback settings
+are unchanged.
+
+
 From the administrator account, use real provider URLs:
 
 ```bash

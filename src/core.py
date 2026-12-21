@@ -115,8 +115,16 @@ class Controller:
             if provider == 'gamepad':
                 return self.grant(REMAPAD_OPTIONS,
                                   [f'chrome-extension://{REMAPAD_ID}', 'chrome://policy'], True)
-            return self.grant(PROVIDERS[provider][1], PARENT_DOMAINS[provider], True)
-        if op == 'play':
+            url = PROVIDERS[provider][1]
+            if 'id' in request:
+                title = next((t for t in self.store.titles()
+                              if type(request['id']) is int and t['id'] == request['id']
+                              and t['provider'] == provider), None)
+                if title is None:
+                    raise ValueError('Title not found. Refresh the launcher.')
+                url = canonical_url(provider, title['url'])
+            return self.grant(url, PARENT_DOMAINS[provider], True)
+        if op in ('play', 'open-title'):
             title_id = request.get('id')
             if type(title_id) is not int:
                 raise ValueError('Expected a numeric title ID.')
@@ -124,6 +132,8 @@ class Controller:
             if title is None:
                 raise ValueError('Title not found. Refresh the launcher.')
             if not self.store.get('experimental_' + title['provider'], False):
+                if op == 'open-title':
+                    return {'ok': True, 'requires_parent': True, 'provider': title['provider']}
                 raise ValueError('Approved-title playback is disabled for this provider. '
                                  'Use Parent mode until an administrator enables experimental playback.')
             url = canonical_url(title['provider'], title['url'])

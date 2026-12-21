@@ -52,3 +52,28 @@ class SessionActionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r'Ctrl\+Alt\+F3'):
             client.main(['switch-user'])
         request.assert_called_once_with({'op': 'lock'})
+
+
+class TitlePlaybackTests(unittest.TestCase):
+    @patch('client.request')
+    @patch('client.Dialog')
+    def test_parent_cancel_does_not_unlock(self, dialog, request):
+        request.return_value = {'requires_parent': True, 'provider': 'youtube'}
+        dialog.return_value.run.return_value = None
+        self.assertIsNone(client.title_lease(1))
+        request.assert_called_once_with({'op': 'open-title', 'id': 1})
+
+    @patch('client.request')
+    @patch('client.Dialog')
+    def test_parent_opens_selected_title(self, dialog, request):
+        request.side_effect = [{'requires_parent': True, 'provider': 'youtube'}, {'token': 'lease'}]
+        dialog.return_value.run.return_value = '001234'
+        self.assertEqual(client.title_lease(1), {'token': 'lease'})
+        self.assertEqual(request.call_args.args[0],
+                         {'op': 'unlock', 'provider': 'youtube', 'id': 1, 'pin': '001234'})
+
+    @patch('client.request', return_value={'token': 'lease'})
+    @patch('client.Dialog')
+    def test_enabled_playback_needs_no_parent_prompt(self, dialog, request):
+        self.assertEqual(client.title_lease(1), {'token': 'lease'})
+        dialog.assert_not_called()

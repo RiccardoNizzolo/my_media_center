@@ -1,6 +1,9 @@
 """Run with Xvfb on Ubuntu; skipped on hosts without DISPLAY."""
 
 import os
+import json
+import tempfile
+from unittest.mock import patch
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -50,3 +53,36 @@ class DialogTests(unittest.TestCase):
         dialog.navigate('right')
         dialog.select()
         self.assertIs(dialog.result, True)
+
+
+@unittest.skipUnless(os.environ.get('DISPLAY'), 'Requires X11/Xvfb and python3-tk')
+class TitleListTests(unittest.TestCase):
+    def make_list(self, rows):
+        from client import TitleList
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        directory = Path(temporary.name)
+        (directory / 'catalog.json').write_text(json.dumps(rows))
+        with patch('client.CONFIG', directory):
+            dialog = TitleList('youtube')
+        self.addCleanup(dialog.root.destroy)
+        self.addCleanup(dialog.pad.close)
+        return dialog
+
+    def test_title_text_navigation_scroll_and_selection(self):
+        rows = [{'id': i + 1, 'provider': 'youtube', 'name': 'A long readable title ' * 3}
+                for i in range(30)]
+        dialog = self.make_list(rows)
+        self.assertEqual(dialog.buttons[0]['text'], rows[0]['name'])
+        for _ in range(29):
+            dialog.navigate('down')
+        self.assertGreater(dialog.canvas.yview()[0], 0)
+        dialog.key(SimpleNamespace(keysym='a', char='a'))
+        dialog.select()
+        self.assertEqual(dialog.result, 30)
+
+    def test_empty_list_back_cancels(self):
+        dialog = self.make_list([])
+        dialog.navigate('down')
+        dialog.select()
+        self.assertIsNone(dialog.result)

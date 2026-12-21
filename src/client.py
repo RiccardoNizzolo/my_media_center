@@ -13,7 +13,7 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import MEDIA_USER, SOCKET
+from common import APP, CONFIG, MEDIA_USER, PROVIDERS, SOCKET
 
 
 def request(value):
@@ -195,6 +195,103 @@ class Dialog:
         return self.result
 
 
+class TitleList(Dialog):
+    """Scrollable catalogue with an image and a permanently visible title per row."""
+    def __init__(self, provider):
+        import tkinter as tk
+        self.tk = tk
+        self.root = tk.Tk()
+        self.root.title('Family Cinema')
+        self.root.configure(bg='#101827')
+        self.root.attributes('-fullscreen', True)
+        self.result = None
+        self.pin = False
+        self.index = 0
+        self.buttons = []
+        self.rows = [row for row in json.loads((CONFIG / 'catalog.json').read_text())
+                     if row['provider'] == provider]
+        tk.Label(self.root, text=PROVIDERS[provider][0], fg='white', bg='#101827',
+                 font=('DejaVu Sans', 30)).pack(pady=16)
+        tk.Label(self.root, text='Select a title • Parent PIN requested when required',
+                 fg='#CBD5E1', bg='#101827', font=('DejaVu Sans', 18)).pack()
+        tk.Label(self.root, text='↑ / ↓ or D-pad: move   •   Enter / A: select   •   Esc / B: back',
+                 fg='#CBD5E1', bg='#101827', font=('DejaVu Sans', 16)).pack(side='bottom', pady=16)
+        container = tk.Frame(self.root, bg='#101827')
+        container.pack(fill='both', expand=True, padx=40, pady=16)
+        self.canvas = tk.Canvas(container, bg='#101827', highlightthickness=0)
+        scrollbar = tk.Scrollbar(container, command=self.canvas.yview)
+        scrollbar.pack(side='right', fill='y')
+        self.canvas.pack(side='left', fill='both', expand=True)
+        self.canvas.configure(yscrollcommand=scrollbar.set)
+        frame = tk.Frame(self.canvas, bg='#101827')
+        window = self.canvas.create_window((0, 0), window=frame, anchor='nw')
+        frame.bind('<Configure>', lambda event: self.canvas.configure(scrollregion=self.canvas.bbox('all')))
+        self.canvas.bind('<Configure>', lambda event: self.canvas.itemconfigure(window, width=event.width))
+        try:
+            self.image = tk.PhotoImage(file=str(APP / 'icons' / (provider + '.png'))).subsample(4)
+        except tk.TclError:
+            self.image = None
+        for index, row in enumerate(self.rows):
+            button = tk.Button(frame, text=row['name'], image=self.image, compound='left',
+                               anchor='w', justify='left', padx=16, pady=12,
+                               font=('DejaVu Sans', 24), relief='flat', takefocus=False,
+                               command=lambda i=index: self.choose(i))
+            button.pack(fill='x', pady=6)
+            button.bind('<Configure>', lambda event, b=button: b.configure(wraplength=max(100, event.width - 140)))
+            self.buttons.append(button)
+        if not self.rows:
+            tk.Label(frame, text='No approved titles yet', fg='white', bg='#101827',
+                     font=('DejaVu Sans', 24)).pack(pady=30)
+        back = tk.Button(frame, text='Back', font=('DejaVu Sans', 24),
+                         command=self.cancel, takefocus=False, relief='flat', pady=12)
+        back.pack(fill='x', pady=6)
+        self.buttons.append(back)
+        self.root.bind('<Key>', self.key)
+        self.root.protocol('WM_DELETE_WINDOW', self.cancel)
+        self.pad = Gamepad(self.root, self.navigate, self.select, self.cancel)
+        self.highlight()
+        self.root.after(100, self.root.focus_force)
+
+    def highlight(self):
+        for index, button in enumerate(self.buttons):
+            button.configure(bg='#60A5FA' if index == self.index else '#273449',
+                             fg='#101827' if index == self.index else 'white')
+        self.root.update_idletasks()
+        button = self.buttons[self.index]
+        top, bottom = button.winfo_y(), button.winfo_y() + button.winfo_height()
+        visible_top = self.canvas.canvasy(0)
+        height = self.canvas.winfo_height()
+        total = max(1, self.canvas.bbox('all')[3])
+        if top < visible_top:
+            self.canvas.yview_moveto(top / total)
+        elif bottom > visible_top + height:
+            self.canvas.yview_moveto(max(0, bottom - height) / total)
+
+    def navigate(self, direction):
+        self.index = (self.index + (-1 if direction in ('up', 'left') else 1)) % len(self.buttons)
+        self.highlight()
+
+    def choose(self, index):
+        self.result = self.rows[index]['id']
+        self.finish()
+
+    def select(self):
+        if self.index == len(self.rows):
+            self.cancel()
+        else:
+            self.choose(self.index)
+
+
+def title_lease(title_id):
+    lease = request({'op': 'open-title', 'id': title_id})
+    if lease.get('requires_parent'):
+        pin = Dialog('Open this title in Parent mode?\nEnter the parent PIN. Provider browsing is available for 30 minutes.', pin=True).run()
+        if pin is None:
+            return None
+        lease = request({'op': 'unlock', 'provider': lease['provider'], 'id': title_id, 'pin': pin})
+    return lease
+
+
 def browser(lease, setup=False):
     profile = Path.home() / '.config/family-cinema/chrome'
     profile.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -227,7 +324,7 @@ def browser(lease, setup=False):
 
 def main(argv=None):
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=('play', 'parent', 'lock', 'refresh', 'switch-user', 'restart', 'empty'))
+    parser.add_argument('action', choices=('play', 'browse', 'parent', 'lock', 'refresh', 'switch-user', 'restart', 'empty'))
     parser.add_argument('target', nargs='?')
     args = parser.parse_args(argv)
     import pwd
@@ -262,6 +359,14 @@ def main(argv=None):
     if args.action == 'empty':
         Dialog('No approved titles yet. An administrator can add them with the family-cinema command.').run()
         return
+    if args.action == 'browse':
+        if args.target not in PROVIDERS:
+            raise ValueError('Unknown provider.')
+        title_id = TitleList(args.target).run()
+        if title_id is None:
+            return
+    else:
+        title_id = int(args.target) if args.action == 'play' else None
     runtime = Path('/run/user') / str(os.getuid())
     with (runtime / 'family-cinema-playback.lock').open('w') as stream:
         try:
@@ -275,7 +380,9 @@ def main(argv=None):
             lease = request({'op': 'unlock', 'provider': args.target, 'pin': pin})
             pin = None
         else:
-            lease = request({'op': 'play', 'id': int(args.target)})
+            lease = title_lease(title_id)
+            if lease is None:
+                return
         browser(lease, setup=args.target in ('setup', 'gamepad'))
 
 

@@ -82,13 +82,16 @@ class CatalogTests(StoreFixture, unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 title_name(name)
 
-    def test_menu_commands_contain_only_numeric_ids(self):
+    def test_menu_opens_title_list_without_names_in_commands(self):
         self.store.add('netflix', 'Movie $(touch /tmp/never) `echo no`',
                        'https://www.netflix.com/watch/12345678')
         export_catalog(self.store, self.directory)
         menu = (self.directory / 'flex.ini').read_text()
-        entry = next(line for line in menu.splitlines() if 'Movie $' in line)
-        self.assertEqual(entry.split(';')[2], '/usr/bin/python3 -I /opt/family-cinema/client.py play 1')
+        entry = next(line for line in menu.splitlines() if line.startswith('Entry=Netflix;'))
+        self.assertEqual(entry.split(';')[2], '/usr/bin/python3 -I /opt/family-cinema/client.py browse netflix')
+        self.assertNotIn('Movie $', menu)
+        self.assertEqual(json.loads((self.directory / 'catalog.json').read_text())[0]['name'],
+                         'Movie $(touch /tmp/never) `echo no`')
         config = configparser.ConfigParser(strict=False, interpolation=None)
         config.read_string(menu)
         self.assertEqual(config['Background']['Mode'], 'Color')
@@ -205,6 +208,31 @@ class ControllerTests(unittest.TestCase):
     def test_approved_playback_is_disabled_by_default(self):
         with self.assertRaisesRegex(ValueError, 'disabled'):
             self.controller.dispatch({'op': 'play', 'id': 1})
+        self.assertIsNone(self.controller.token)
+
+    def test_open_title_requests_parent_without_granting_access(self):
+        effects = self.effects.copy()
+        result = self.controller.dispatch({'op': 'open-title', 'id': 1})
+        self.assertTrue(result['requires_parent'])
+        self.assertEqual(result['provider'], 'youtube')
+        self.assertEqual(self.effects, effects)
+        self.assertIsNone(self.controller.token)
+
+    def test_parent_title_requires_pin_and_uses_catalog_url(self):
+        request = {'op': 'unlock', 'id': 1, 'provider': 'youtube', 'pin': 'wrong'}
+        self.assertFalse(self.controller.dispatch(request)['ok'])
+        self.assertIsNone(self.controller.token)
+        request.update(pin='001234', url='https://evil.example')
+        result = self.controller.dispatch(request)
+        self.assertEqual(result['url'], self.store.titles()[0]['url'])
+        self.assertTrue(result['parent'])
+        self.assertEqual(result['seconds'], PARENT_SECONDS)
+
+    def test_parent_title_rejects_mismatched_provider_and_invalid_ids(self):
+        for provider, title_id in [('netflix', 1), ('youtube', True), ('youtube', 99)]:
+            with self.subTest(provider=provider, title_id=title_id), self.assertRaises(ValueError):
+                self.controller.dispatch({'op': 'unlock', 'id': title_id,
+                                          'provider': provider, 'pin': '001234'})
         self.assertIsNone(self.controller.token)
 
     def test_experimental_playback_uses_validated_database_url(self):

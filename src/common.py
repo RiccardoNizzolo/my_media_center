@@ -297,7 +297,7 @@ LStickX+=:right
 
 [Family Cinema]''']
     for key, (label, _) in PROVIDERS.items():
-        sections.append(f'Entry={label};{icon}/{key}.png;:submenu {label}')
+        sections.append(f'Entry={label};{icon}/{key}.png;{client} browse {key}')
     sections.extend([
         f'Entry=Parent mode;{icon}/parent.png;:submenu Parent mode',
         f'Entry=Main account (F9);{icon}/user.png;{client} switch-user',
@@ -310,15 +310,6 @@ LStickX+=:right
     sections.append(f'Entry=G10S remote help;{icon}/parent.png;{client} parent setup')
     sections.append(f'Entry=Gamepad setup;{icon}/parent.png;{client} parent gamepad')
     sections.append(f'Entry=Back;{icon}/back.png;:back')
-    for key, (label, _) in PROVIDERS.items():
-        sections.append(f'\n[{label}]')
-        rows = [t for t in titles if t['provider'] == key]
-        for t in rows:
-            # Only numeric IDs reach the shell command. Names are INI display data.
-            sections.append(f'Entry={title_name(t["name"])};{icon}/{key}.png;{client} play {int(t["id"])}')
-        if not rows:
-            sections.append(f'Entry=No approved titles;{icon}/{key}.png;{client} empty')
-        sections.append(f'Entry=Back;{icon}/back.png;:back')
     return '\n'.join(sections) + '\n'
 
 
